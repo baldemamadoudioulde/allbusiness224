@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gérer ma réservation — allbusiness224</title>
+  <meta name="description" content="Retrouvez votre réservation avec sa référence et votre numéro de téléphone.">
+  <meta name="theme-color" content="#0a2a44">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="entete"></div>
+  <main id="contenu" class="section-grise" style="padding:1px 0" data-page="suivi.html">
+    <div class="carte-connexion">
+      <h1 style="font-size:1.5rem">Gérer ma réservation</h1>
+      <p class="texte-gris">Saisissez la référence reçue par SMS (ex. AB-2612-K7QX) et le numéro de téléphone utilisé.</p>
+      <form id="f-suivi" novalidate>
+        <div class="champ"><label for="s-ref">Référence</label><input id="s-ref" name="reference" class="saisie" style="text-transform:uppercase" placeholder="AB-2612-K7QX"></div>
+        <div class="champ"><label for="s-tel">Téléphone</label><input id="s-tel" name="telephone" type="tel" class="saisie" placeholder="622 08 73 73"></div>
+        <button class="btn btn-principal btn-bloc btn-large" type="submit">Retrouver ma réservation</button>
+      </form>
+      <p class="centre petit mt-1 mb-0">Vous avez un compte ? <a href="connexion.html?retour=compte.html">Connectez-vous</a> pour annuler ou payer en ligne.</p>
+    </div>
+  </main>
+  <div id="pied"></div>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages.js"></script>
+</body>
+</html>

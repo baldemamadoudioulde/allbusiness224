@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Location longue durée pour entreprises et sociétés minières — allbusiness224</title>
+  <meta name="description" content="Pick-up, 4x4 et minibus en location longue durée pour entreprises, ONG et sociétés minières en Guinée. Devis sous 24 h.">
+  <meta name="theme-color" content="#0a2a44">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="entete"></div>
+  <main id="contenu" data-page="entreprises.html">
+    <section class="entete-page"><div class="conteneur"><div class="fil"><a href="index.html">Accueil</a> › Entreprises</div><h1>Entreprises, ONG et sociétés minières</h1><p>Location courte et longue durée, mise à disposition de chauffeurs, transport de personnel.</p></div></section>
+    <section class="section"><div class="conteneur bloc-offre" style="align-items:start">
+      <div>
+        <span class="surtitre">Une offre sur mesure</span>
+        <h2>Équipez vos équipes, nous gérons les véhicules</h2>
+        <ul class="liste-coches">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> <span><b>Tarifs dégressifs</b> : −5 % dès 4 jours, −10 % dès 7 jours, −15 % dès 14 jours, −20 % dès 30 jours, et grilles annuelles négociées.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> <span><b>Véhicules adaptés aux sites</b> : pick-up et 4x4 équipés (gyrophare, snorkel, pare-buffle) pour les mines et chantiers.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> <span><b>Chauffeurs dédiés</b>, formés à la conduite sur piste et à la sécurité.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> <span><b>Entretien et remplacement</b> inclus : un véhicule immobilisé est remplacé.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> <span><b>Facturation mensuelle</b> par virement, bon de commande accepté.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> <span><b>Transport de groupe</b> : minibus 15 et 30 places pour séminaires, délégations et navettes.</span></li>
+        </ul>
+      </div>
+      <form class="panneau" id="f-demande" data-type="entreprise" novalidate>
+        <h3>Demander un devis</h3>
+        <p class="petit texte-gris">Réponse sous 24 heures ouvrées.</p>
+        <div class="double"><div class="champ"><label for="e-nom">Votre nom</label><input id="e-nom" name="nom" class="saisie" autocomplete="name"></div><div class="champ"><label for="e-ent">Entreprise / organisation</label><input id="e-ent" name="entreprise" class="saisie" autocomplete="organization"></div></div>
+        <div class="double"><div class="champ"><label for="e-tel">Téléphone</label><input id="e-tel" name="telephone" type="tel" class="saisie"></div><div class="champ"><label for="e-email">E-mail</label><input id="e-email" name="email" type="email" class="saisie"></div></div>
+        <div class="triple">
+          <div class="champ"><label for="e-besoin">Besoin</label><select id="e-besoin" name="besoin" class="saisie"><option>Pick-up 4x4</option><option>4x4 tout-terrain</option><option>SUV / berline</option><option>Minibus</option><option>Plusieurs types</option></select></div>
+          <div class="champ"><label for="e-nb">Véhicules</label><input id="e-nb" name="vehicules" type="number" min="1" value="1" class="saisie"></div>
+          <div class="champ"><label for="e-duree">Durée</label><select id="e-duree" name="duree" class="saisie"><option>Moins d'un mois</option><option>1 à 3 mois</option><option>3 à 12 mois</option><option>Plus d'un an</option></select></div>
+        </div>
+        <div class="champ"><label for="e-msg">Précisions</label><textarea id="e-msg" name="message" class="saisie" placeholder="Lieu d'utilisation, avec ou sans chauffeur, date de début…"></textarea></div>
+        <button class="btn btn-principal btn-bloc" type="submit">Envoyer ma demande</button>
+      </form>
+    </div></section>
+  </main>
+  <div id="pied"></div>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages.js"></script>
+</body>
+</html>

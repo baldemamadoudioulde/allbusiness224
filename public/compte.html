@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon espace — allbusiness224</title>
+  <meta name="description" content="Vos réservations et votre compte allbusiness224.">
+  <meta name="theme-color" content="#0a2a44">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="entete"></div>
+  <main id="contenu">
+    <section class="entete-page"><div class="conteneur"><h1 id="bonjour">Mon espace</h1><p>Vos réservations, vos coordonnées et votre mot de passe.</p></div></section>
+    <div class="conteneur" style="padding:1.5rem 0 4rem">
+      <div class="onglets" role="tablist">
+        <button type="button" role="tab" data-onglet="resas" aria-selected="true">Mes réservations</button>
+        <button type="button" role="tab" data-onglet="profil" aria-selected="false">Mes coordonnées</button>
+        <button type="button" role="tab" data-onglet="securite" aria-selected="false">Mot de passe</button>
+      </div>
+      <section id="resas"><div class="chargement">Chargement…</div></section>
+      <section id="profil" class="cache etroit" style="margin:0;max-width:640px">
+        <form id="f-profil" novalidate class="bloc-tunnel">
+          <div class="double"><div class="champ"><label for="p-prenom">Prénom</label><input id="p-prenom" name="prenom" class="saisie"></div><div class="champ"><label for="p-nom">Nom</label><input id="p-nom" name="nom" class="saisie"></div></div>
+          <div class="champ"><label for="p-tel">Téléphone</label><input id="p-tel" class="saisie" disabled><span class="aide">Pour changer de numéro, contactez-nous.</span></div>
+          <div class="champ"><label for="p-email">E-mail</label><input id="p-email" name="email" type="email" class="saisie"></div>
+          <div class="champ"><label for="p-ent">Entreprise</label><input id="p-ent" name="entreprise" class="saisie"></div>
+          <div class="flex entre"><button class="btn btn-bleu" type="submit">Enregistrer</button><button class="btn btn-lien" type="button" id="deconnexion">Se déconnecter</button></div>
+        </form>
+      </section>
+      <section id="securite" class="cache" style="max-width:640px">
+        <form id="f-mdp" novalidate class="bloc-tunnel">
+          <div class="champ"><label for="m-actuel">Mot de passe actuel</label><input id="m-actuel" name="actuel" type="password" class="saisie" autocomplete="current-password"></div>
+          <div class="champ"><label for="m-nouveau">Nouveau mot de passe</label><input id="m-nouveau" name="nouveau" type="password" class="saisie" autocomplete="new-password"><span class="aide">8 caractères au moins, dont une lettre et un chiffre. Vos autres appareils seront déconnectés.</span></div>
+          <button class="btn btn-bleu" type="submit">Changer le mot de passe</button>
+        </form>
+      </section>
+    </div>
+  </main>
+  <div id="pied"></div>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/compte.js"></script>
+</body>
+</html>

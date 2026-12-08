@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion — allbusiness224</title>
+  <meta name="description" content="Connectez-vous à votre espace client allbusiness224.">
+  <meta name="theme-color" content="#0a2a44">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="entete"></div>
+  <main id="contenu" class="section-grise" style="padding:1px 0">
+    <div class="carte-connexion">
+      <div class="centre mb-1"><img src="assets/logo-symbole.png" alt="" width="64" height="60" style="margin:0 auto .6rem"><h1 style="font-size:1.5rem" id="titre">Bienvenue</h1></div>
+      <div class="onglets" role="tablist"><button type="button" role="tab" data-vue="connexion" aria-selected="true">Se connecter</button><button type="button" role="tab" data-vue="inscription" aria-selected="false">Créer un compte</button></div>
+      <form id="f-connexion" novalidate>
+        <div class="champ"><label for="identifiant">Téléphone ou e-mail</label><input id="identifiant" name="identifiant" class="saisie" autocomplete="username" placeholder="622 08 73 73"></div>
+        <div class="champ"><label for="mdp">Mot de passe</label><input id="mdp" name="motDePasse" type="password" class="saisie" autocomplete="current-password"></div>
+        <button class="btn btn-principal btn-bloc btn-large" type="submit">Se connecter</button>
+        <p class="centre mt-1 mb-0"><button type="button" class="btn-lien" data-vue="oubli">Mot de passe oublié ?</button></p>
+      </form>
+      <form id="f-inscription" class="cache" novalidate>
+        <div class="double"><div class="champ"><label for="i-prenom">Prénom</label><input id="i-prenom" name="prenom" class="saisie" autocomplete="given-name"></div>
+        <div class="champ"><label for="i-nom">Nom</label><input id="i-nom" name="nom" class="saisie" autocomplete="family-name"></div></div>
+        <div class="champ"><label for="i-tel">Téléphone mobile</label><input id="i-tel" name="telephone" type="tel" class="saisie" autocomplete="tel" placeholder="622 08 73 73"></div>
+        <div class="champ"><label for="i-email">E-mail (facultatif)</label><input id="i-email" name="email" type="email" class="saisie" autocomplete="email"></div>
+        <div class="champ"><label for="i-ent">Entreprise (facultatif)</label><input id="i-ent" name="entreprise" class="saisie" autocomplete="organization"></div>
+        <div class="champ"><label for="i-mdp">Mot de passe</label><input id="i-mdp" name="motDePasse" type="password" class="saisie" autocomplete="new-password"><span class="aide">8 caractères au moins, dont une lettre et un chiffre.</span></div>
+        <button class="btn btn-principal btn-bloc btn-large" type="submit">Créer mon compte</button>
+      </form>
+      <form id="f-oubli" class="cache" novalidate>
+        <p class="texte-gris petit">Saisissez le numéro de votre compte : nous vous envoyons un code par SMS.</p>
+        <div class="champ"><label for="o-tel">Téléphone</label><input id="o-tel" name="telephone" type="tel" class="saisie" autocomplete="tel"></div>
+        <div id="o-etape2" class="cache">
+          <div class="champ"><label for="o-code">Code reçu par SMS</label><input id="o-code" name="code" class="saisie" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+          <div class="champ"><label for="o-mdp">Nouveau mot de passe</label><input id="o-mdp" name="motDePasse" type="password" class="saisie" autocomplete="new-password"></div>
+        </div>
+        <button class="btn btn-principal btn-bloc btn-large" type="submit">Recevoir un code</button>
+        <p class="centre mt-1 mb-0"><button type="button" class="btn-lien" data-vue="connexion">Retour à la connexion</button></p>
+      </form>
+    </div>
+  </main>
+  <div id="pied"></div>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/connexion.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nos véhicules à louer — allbusiness224</title>
+  <meta name="description" content="Comparez les véhicules disponibles à Conakry et en Guinée : citadines, SUV, pick-up, 4x4, minibus. Prix total affiché avant de réserver.">
+  <meta name="theme-color" content="#0a2a44">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="entete"></div>
+  <main id="contenu">
+    <section class="entete-page">
+      <div class="conteneur">
+        <div class="fil"><a href="index.html">Accueil</a> › Véhicules</div>
+        <h1>Véhicules disponibles</h1>
+        <p id="sous-titre">Choisissez vos dates pour voir les prix exacts.</p>
+        <div class="resume-recherche" id="resume"></div>
+        <div class="carte-recherche cache mt-1" id="recherche"></div>
+      </div>
+    </section>
+    <div class="conteneur mise-en-page-resultats">
+      <aside class="filtres" id="filtres" aria-label="Filtres">
+        <h3>Filtrer <button class="btn-lien bouton-filtres" type="button" data-fermer-filtres>Fermer</button></h3>
+        <form id="form-filtres">
+          <fieldset><legend>Catégorie</legend><div id="f-categories"></div></fieldset>
+          <fieldset><legend>Boîte de vitesses</legend>
+            <label class="case"><input type="radio" name="transmission" value="" checked> Indifférent</label>
+            <label class="case"><input type="radio" name="transmission" value="automatique"> Automatique</label>
+            <label class="case"><input type="radio" name="transmission" value="manuelle"> Manuelle</label>
+          </fieldset>
+          <fieldset><legend>Places</legend>
+            <select class="saisie" name="places"><option value="">Indifférent</option><option value="5">5 places et plus</option><option value="7">7 places et plus</option><option value="15">15 places et plus</option></select>
+          </fieldset>
+          <fieldset><legend>Équipement</legend><label class="case"><input type="checkbox" name="quatreRoues" value="1"> 4 roues motrices</label></fieldset>
+          <fieldset><legend>Prix par jour maximum</legend>
+            <select class="saisie" name="prixMax"><option value="">Indifférent</option><option value="400000">400 000 GNF</option><option value="600000">600 000 GNF</option><option value="1000000">1 000 000 GNF</option><option value="1500000">1 500 000 GNF</option><option value="2000000">2 000 000 GNF</option></select>
+          </fieldset>
+          <button type="reset" class="btn btn-contour btn-petit btn-bloc">Effacer les filtres</button>
+          <button type="button" class="btn btn-bleu btn-bloc bouton-filtres mt-1" data-fermer-filtres>Voir les résultats</button>
+        </form>
+      </aside>
+      <section aria-live="polite">
+        <div class="barre-resultats">
+          <div><b id="nb-resultats">…</b></div>
+          <div class="flex">
+            <button class="btn btn-contour btn-petit bouton-filtres" type="button" id="ouvrir-filtres">Filtres</button>
+            <label class="petit" for="tri">Trier par</label>
+            <select id="tri" class="saisie"><option value="recommande">Recommandés</option><option value="prix">Prix croissant</option><option value="prix_desc">Prix décroissant</option><option value="places">Nombre de places</option></select>
+          </div>
+        </div>
+        <div class="liste-vehicules" id="liste"><div class="chargement">Recherche des véhicules disponibles…</div></div>
+      </section>
+    </div>
+  </main>
+  <div id="pied"></div>
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/resultats.js"></script>
+</body>
+</html>

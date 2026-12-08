@@ -1,0 +1,77 @@
+# allbusiness224 — location de véhicules en Guinée
+
+Plateforme de location de véhicules (citadines, berlines, SUV, pick-up, 4x4, minibus, prestige), avec ou sans chauffeur, à Conakry et à l'intérieur du pays. Le parcours reprend les usages des grands loueurs internationaux (recherche agence + dates, prix total affiché avant de réserver, options, tunnel en une page, gestion de la réservation par référence), adaptés à la Guinée : prix en GNF, Orange Money et MTN MoMo, chauffeur, SMS, sortie de Conakry.
+
+Charte graphique tirée du logo : bleu `#0171B1` / `#014B7C`, rouge `#DE2D37`, or `#C9A95C` / `#8E6B3A`, marine `#0A2A44`. Titres en Montserrat, texte en Inter.
+
+## Pages
+
+| Page | Rôle |
+|---|---|
+| `index.html` | Accueil : moteur de recherche (agence de départ et de retour, dates et heures, « je conduis » / « avec chauffeur » / « intérieur du pays »), catégories avec prix de départ, engagements, offre entreprises, FAQ |
+| `vehicules.html` | Résultats : véhicules disponibles sur la période avec **prix total calculé par le serveur**, filtres (catégorie, boîte, places, 4x4, prix), tris ; l'adresse reprend la recherche (partageable sur WhatsApp) |
+| `vehicule.html?id=…` | Fiche : caractéristiques, équipements, conditions (âge, permis, caution, kilométrage), configuration de la location avec **devis en direct** (zone, chauffeur, options) |
+| `reserver.html` | Tunnel en une page : création de compte ou connexion, conducteur (contrôle de l'âge et du permis selon la catégorie), adresse de livraison, mode de paiement avec instructions, conditions |
+| `reservation.html?ref=…` | Détail : référence, étapes (enregistrée → confirmée → véhicule remis → terminée), saisie de la référence Mobile Money, annulation gratuite jusqu'à 48 h, impression |
+| `compte.html` | Espace client : réservations à venir et historique, coordonnées, mot de passe |
+| `suivi.html` | Gérer une réservation sans se connecter (référence + téléphone) |
+| `agences.html`, `entreprises.html`, `contact.html` | Agences, offre entreprises / longue durée avec demande de devis, équipe et formulaire de contact |
+| `admin.html` | Back-office (voir plus bas) |
+| `conditions.html`, `confidentialite.html` | Conditions générales de location et confidentialité (**à faire relire par un juriste**) |
+
+## Règles métier
+
+- **Jamais deux locations du même véhicule en même temps** : garanti par une contrainte d'exclusion PostgreSQL, qui bloque aussi **2 heures de préparation** entre deux clients. Deux clients qui réservent à la même seconde : un seul passe, l'autre reçoit un message clair.
+- **Prix** (`server/lib/tarifs.js`, seule source de vérité, le navigateur ne calcule rien) : journées de 24 h avec 59 minutes de tolérance ; −5 % dès 4 jours, −10 % dès 7, −15 % dès 14, −20 % dès 30 ; supplément « intérieur du pays » (+20 % par défaut) ; chauffeur et options à la journée ; livraison ; aller simple (même ville / autre ville). Montants figés dans la réservation.
+- **Chauffeur** : obligatoire pour certains véhicules (minibus) et, par défaut, hors de Conakry. Avec chauffeur : ni permis ni caution.
+- **Conducteur** : âge minimum et ancienneté du permis par catégorie (21 ans / 2 ans pour une citadine … 25 ans / 5 ans pour le prestige).
+- Départ au plus tôt 2 h après la réservation, au plus 12 mois à l'avance, 90 jours maximum (au-delà : devis longue durée).
+- **Paiement** : au comptoir, Orange Money, MTN MoMo ou virement. Pour le Mobile Money, le client indique la référence de transaction ; l'agence la vérifie (aucune API d'opérateur n'est appelée).
+- **Annulation** gratuite en ligne jusqu'à 48 h avant le départ (réglable).
+- **SMS** (Nimba SMS) : réservation enregistrée, confirmée, annulée ; codes de mot de passe oublié ; alerte à l'équipe pour chaque réservation ou demande.
+
+## Back-office (`admin.html`)
+
+Deux rôles : **agent d'agence** et **administrateur**.
+
+- **Tableau de bord** : réservations à confirmer, paiements à vérifier, locations en cours, taux d'occupation à 30 jours, chiffre d'affaires du mois et des 6 derniers mois, départs et retours du jour et du lendemain, échéances d'assurance et de visite technique.
+- **Réservations** : recherche (référence, nom, téléphone, immatriculation), filtres, fiche complète avec historique ; actions **confirmer**, **paiement reçu / introuvable / remboursé**, **remise des clés** (compteur, carburant), **retour** (compteur, carburant, **kilomètres en sus calculés automatiquement**, autres frais), **annuler** (motif envoyé par SMS), note interne.
+- **Planning** de la flotte sur 14 jours.
+- **Flotte** : ajout et modification des véhicules, photo (Vercel Blob public), statut (disponible, en entretien, retiré), compteur, échéances. Un agent ne peut changer que l'état, le compteur et les échéances.
+- **Clients**, **demandes** (devis entreprise, contact) ; pour l'administrateur : **agences**, **personnel**, **paramètres** (coordonnées, numéros marchands Orange Money / MTN, coordonnées bancaires, tarifs des services, réglages SMS) et **journal des SMS**.
+
+## Architecture
+
+- **Pages** : HTML, CSS et JavaScript sans compilation (`public/`). `public/js/store.js` est le client de l'API, `public/js/ui.js` les composants communs (en-tête, pied de page, recherche, illustrations des véhicules quand la photo manque).
+- **API** : Node 22 + Express 5 (`server/`), servie par une fonction Vercel (`api/index.mjs`) sous `/api/…`.
+- **Base** : PostgreSQL (Neon en ligne). Schéma dans `server/migrations/`, appliqué à chaque déploiement.
+- **Sécurité** : mots de passe argon2id ; session dans un cookie httpOnly (seule son empreinte est stockée) ; en-tête `X-AB224` exigé pour toute écriture (anti-CSRF) ; limitation des tentatives ; validation zod ; CSP stricte (`server/securite.js`, recopiée dans `vercel.json`) ; l'immatriculation n'est jamais publique.
+
+## Développement local
+
+```bash
+cp .env.example .env          # puis renseigner DATABASE_URL
+npm install
+npm run db:migrate
+npm run db:demo               # flotte, agences et comptes FICTIFS de démonstration
+npm run dev                   # http://localhost:8080
+```
+
+Comptes de démonstration (mot de passe `Demo2026!`) : administrateur `620 00 00 01`, agent `620 00 00 02`, clients `620 11 22 33` et `655 44 33 22`.
+
+Tests (base dédiée, effacée à chaque lancement) :
+
+```bash
+echo 'DATABASE_URL=postgres://postgres:postgres@localhost:5432/ab224_test' > .env.test
+npm test
+```
+
+## Mise en ligne sur Vercel
+
+1. Créer un projet Vercel relié à ce dépôt (Root Directory : la racine du dépôt).
+2. Ajouter une base **Neon** (Marketplace Vercel) : `DATABASE_URL` est renseignée automatiquement. Si la base est partagée avec une autre application, définir `AB_BASE_NOM=allbusiness224` : une base dédiée est créée au déploiement.
+3. Ajouter un store **Vercel Blob** (photos des véhicules).
+4. Définir `ADMIN_TELEPHONE` et `ADMIN_MOT_DE_PASSE_INITIAL` : le premier administrateur est créé au déploiement. Changer ce mot de passe après la première connexion.
+5. Après le déploiement, dans l'administration : renseigner les agences, la flotte (avec photos), les numéros marchands Orange Money / MTN et les identifiants Nimba SMS.
+
+Le jeu de démonstration n'est **jamais** chargé en production : la flotte réelle se saisit dans l'administration.
