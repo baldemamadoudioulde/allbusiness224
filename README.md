@@ -76,4 +76,4 @@ npm test
 
 Le jeu de démonstration n'est **jamais** chargé en production : la flotte réelle se saisit dans l'administration.
 
-Pour présenter le site avant d'avoir saisi la vraie flotte, `AB_FLOTTE_DEMO=1` ajoute au déploiement 18 véhicules d'exemple à l'agence de Lambanyi (sans comptes ni réservations). Le chargement n'a lieu qu'une fois : les véhicules supprimés ensuite dans l'administration ne reviennent pas.
+Pour présenter le site avant d'avoir saisi la vraie flotte, `AB_FLOTTE_DEMO=1` ajoute au déploiement 18 véhicules d'exemple à l'agence de Lambanyi (sans comptes ni réservations). Le chargement n'a lieu qu'une fois : les véhicules supprimés ensuite dans l'administration ne reviennent pas. Leurs photos (`public/assets/flotte/`) sont des illustrations générées par IA, pas des photos des vrais véhicules : remplacez-les depuis l’administration ; une photo déjà mise n’est jamais écrasée.

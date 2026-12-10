@@ -74,6 +74,17 @@ try {
       });
       console.log(`Flotte de démonstration : ${n} véhicules ajoutés à l’agence de Lambanyi.`);
     }
+    const { rowCount: photosFaites } = await query(`SELECT 1 FROM parametres WHERE cle = 'interne.photos_demo'`);
+    if (!photosFaites) {
+      const { appliquerPhotosDemo } = await import('./demo.js');
+      const { transaction } = await import('./db.js');
+      const n = await transaction(async (c) => {
+        const mises = await appliquerPhotosDemo(c);
+        await c.query(`INSERT INTO parametres (cle, valeur) VALUES ('interne.photos_demo', now()::text)`);
+        return mises;
+      });
+      console.log(`Photos de démonstration : ${n} véhicules illustrés.`);
+    }
   }
 } catch (e) {
   console.error('Préparation de la base en échec :', e.message);

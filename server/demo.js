@@ -54,6 +54,24 @@ const DESCRIPTIONS = {
 
 // Flotte d'exemple seule (aucun compte, aucune réservation). Avec agenceUnique, tous les véhicules sont rattachés
 // à cette agence et aucune agence fictive n'est créée : c'est le mode utilisé sur le site en ligne.
+// Photos d'illustration générées par IA (public/assets/flotte/<immatriculation>.webp), à remplacer par de vraies photos.
+const PHOTOS_IA = new Set(['RC-1021-A', 'RC-1145-B', 'RC-1388-C', 'RC-2210-A', 'RC-2342-D', 'RC-3105-A', 'RC-3220-B', 'KD-3301-A',
+  'BK-4120-A', 'KN-4202-A', 'RC-5101-A', 'RC-5180-D', 'LB-5203-A', 'RC-6101-A', 'RC-6150-B', 'RC-7101-B', 'RC-7120-A']);
+function photoDemo(immat) {
+  if (immat === 'RC-4110-A') return '/assets/hilux.webp';
+  return PHOTOS_IA.has(immat) ? `/assets/flotte/${immat}.webp` : null;
+}
+
+// Donne leur photo aux véhicules de démonstration qui n'en ont pas encore (une photo mise par l'agence n'est jamais remplacée).
+export async function appliquerPhotosDemo(c) {
+  let n = 0;
+  for (const immat of PHOTOS_IA) {
+    const { rowCount } = await c.query(`UPDATE vehicules SET photo = $1 WHERE immatriculation = $2 AND photo IS NULL`, [photoDemo(immat), immat]);
+    n += rowCount;
+  }
+  return n;
+}
+
 export async function insererFlotte(c, { agenceUnique = null } = {}) {
   if (!agenceUnique) {
     for (const [id, nom, ville, adresse, aeroport, ordre] of AGENCES) {
@@ -71,7 +89,7 @@ export async function insererFlotte(c, { agenceUnique = null } = {}) {
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22, current_date + $23::int, current_date + $24::int)
       ON CONFLICT (immatriculation) DO NOTHING`,
     [cat, ag, marque, modele, annee, immat, couleur, trans, carb, places, portes, bagages, qr, prix, caution, km, chauffeur, vedette, equip, DESCRIPTIONS[cat],
-      20000 + (immat.charCodeAt(5) * 397) % 60000, marque === 'Toyota' && modele.startsWith('Hilux') && couleur === 'Noir' ? '/assets/hilux.webp' : null,
+      20000 + (immat.charCodeAt(5) * 397) % 60000, photoDemo(immat),
       immat.endsWith('B') ? 20 : 200, immat.endsWith('D') ? 12 : 150]);
     n += rowCount;
   }
