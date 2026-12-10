@@ -402,6 +402,7 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 /* ---------- Équipe, agences ---------- */
 .carte-agence { background: #fff; border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 1.3rem; display: flex; flex-direction: column; gap: .4rem; }
 .carte-agence h3 { display: flex; gap: .5rem; align-items: center; margin: 0 0 .3rem; }
+.carte-agence h3 svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--bleu); }
 .carte-agence .ligne { display: flex; gap: .5rem; font-size: .9rem; color: var(--gris); }
 .carte-agence .ligne svg { width: 17px; height: 17px; flex-shrink: 0; margin-top: .2rem; color: var(--bleu); }
 .carte-membre { background: #fff; border: 1px solid var(--ligne); border-radius: 18px; overflow: hidden; position: relative; }
@@ -525,3 +526,15 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .pastille-prix { right: -12px; top: -16px; }
 @media (max-width: 600px) { .bandeau-haut .conteneur > span:last-child { display: none; } .heros-visuel { padding: 1.4rem 1rem 1rem; } .pastille-prix { right: 8px; } }
 .carte-vehicule .visuel img, .fiche-visuel img, .recap-vehicule img, .miniature-photo img, .carte-categorie .illus img { mix-blend-mode: multiply; }
+
+/* En-têtes de page illustrés (images générées par IA, public/assets/pages/) */
+.entete-visuel { position: relative; padding: 3.4rem 0 3.6rem; background-color: var(--marine); background-size: cover; background-position: center right; }
+.entete-visuel::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 42, 68, .97) 0%, rgba(10, 42, 68, .88) 38%, rgba(10, 42, 68, .45) 72%, rgba(10, 42, 68, .25) 100%); }
+.entete-visuel > .conteneur { position: relative; }
+.entete-visuel p { max-width: 640px; }
+.visuel-vehicules { background-image: url(../assets/pages/vehicules.webp); }
+.visuel-agences { background-image: url(../assets/pages/agences.webp); }
+.visuel-entreprises { background-image: url(../assets/pages/entreprises.webp); }
+.visuel-contact { background-image: url(../assets/pages/contact.webp); background-position: 70% 30%; }
+@media (max-width: 700px) { .entete-visuel::before { background: rgba(10, 42, 68, .82); } }
+@media print { .entete-visuel::before { display: none; } .entete-visuel { background-image: none; } }
