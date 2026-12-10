@@ -75,3 +75,5 @@ npm test
 5. Après le déploiement, dans l'administration : renseigner les agences, la flotte (avec photos), les numéros marchands Orange Money / MTN et les identifiants Nimba SMS.
 
 Le jeu de démonstration n'est **jamais** chargé en production : la flotte réelle se saisit dans l'administration.
+
+Pour présenter le site avant d'avoir saisi la vraie flotte, `AB_FLOTTE_DEMO=1` ajoute au déploiement 18 véhicules d'exemple à l'agence de Lambanyi (sans comptes ni réservations). Le chargement n'a lieu qu'une fois : les véhicules supprimés ensuite dans l'administration ne reviennent pas.

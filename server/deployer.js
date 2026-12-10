@@ -59,6 +59,22 @@ try {
       [process.env.ADMIN_PRENOM || 'Direction', process.env.ADMIN_NOM || 'allbusiness224', tel, await hacher(mdp)]);
     console.log(`Compte d’administration créé pour ${telephoneLisible(tel)}. Changez son mot de passe après la première connexion.`);
   }
+  // Flotte d'exemple sur le site en ligne : chargée une seule fois quand AB_FLOTTE_DEMO=1 (sans comptes ni réservations).
+  // La marque enregistrée empêche de recréer au déploiement suivant les véhicules supprimés entre-temps.
+  if (process.env.AB_FLOTTE_DEMO === '1') {
+    const { rowCount: dejaFaite } = await query(`SELECT 1 FROM parametres WHERE cle = 'interne.flotte_demo'`);
+    if (dejaFaite) console.log('Flotte de démonstration déjà chargée une fois : rien à faire.');
+    else {
+      const { insererFlotte } = await import('./demo.js');
+      const { transaction } = await import('./db.js');
+      const n = await transaction(async (c) => {
+        const ajoutes = await insererFlotte(c, { agenceUnique: 'lambanyi' });
+        await c.query(`INSERT INTO parametres (cle, valeur) VALUES ('interne.flotte_demo', now()::text)`);
+        return ajoutes;
+      });
+      console.log(`Flotte de démonstration : ${n} véhicules ajoutés à l’agence de Lambanyi.`);
+    }
+  }
 } catch (e) {
   console.error('Préparation de la base en échec :', e.message);
   process.exitCode = 1;

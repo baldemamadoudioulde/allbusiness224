@@ -52,25 +52,37 @@ const DESCRIPTIONS = {
   prestige: 'Pour vos cérémonies et accueils VIP : véhicule haut de gamme, préparé avec soin. Chauffeur en tenue sur demande.',
 };
 
-export async function chargerDemo() {
-  if (config.production) throw new Error('Jeu de démonstration interdit en production.');
-  const hash = await hacher(MOT_DE_PASSE_DEMO);
-  await transaction(async (c) => {
+// Flotte d'exemple seule (aucun compte, aucune réservation). Avec agenceUnique, tous les véhicules sont rattachés
+// à cette agence et aucune agence fictive n'est créée : c'est le mode utilisé sur le site en ligne.
+export async function insererFlotte(c, { agenceUnique = null } = {}) {
+  if (!agenceUnique) {
     for (const [id, nom, ville, adresse, aeroport, ordre] of AGENCES) {
       await c.query(`INSERT INTO agences (id, nom, ville, adresse, telephone, aeroport, ordre, horaires) VALUES ($1,$2,$3,$4,'+224 622 08 73 73',$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
         [id, nom, ville, adresse, aeroport, ordre, aeroport ? 'Tous les jours, selon les vols' : 'Lun.–sam. 8 h – 18 h']);
     }
-    for (const f of FLOTTE) {
-      const [cat, ag, marque, modele, annee, immat, couleur, trans, carb, places, portes, bagages, qr, prix, caution, km, chauffeur, vedette, equip] = f;
-      await c.query(`INSERT INTO vehicules (categorie_id, agence_id, marque, modele, annee, immatriculation, couleur, transmission, carburant, places, portes, bagages,
-          quatre_roues, prix_jour, caution, km_inclus_jour, chauffeur_obligatoire, vedette, equipements, description, kilometrage, photo,
-          assurance_fin, visite_technique_fin)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22, current_date + $23::int, current_date + $24::int)
-        ON CONFLICT (immatriculation) DO NOTHING`,
-      [cat, ag, marque, modele, annee, immat, couleur, trans, carb, places, portes, bagages, qr, prix, caution, km, chauffeur, vedette, equip, DESCRIPTIONS[cat],
-        20000 + (immat.charCodeAt(5) * 397) % 60000, marque === 'Toyota' && modele.startsWith('Hilux') && couleur === 'Noir' ? '/assets/hilux.webp' : null,
-        immat.endsWith('B') ? 20 : 200, immat.endsWith('D') ? 12 : 150]);
-    }
+  }
+  let n = 0;
+  for (const f of FLOTTE) {
+    const [cat, agenceDemo, marque, modele, annee, immat, couleur, trans, carb, places, portes, bagages, qr, prix, caution, km, chauffeur, vedette, equip] = f;
+    const ag = agenceUnique || agenceDemo;
+    const { rowCount } = await c.query(`INSERT INTO vehicules (categorie_id, agence_id, marque, modele, annee, immatriculation, couleur, transmission, carburant, places, portes, bagages,
+        quatre_roues, prix_jour, caution, km_inclus_jour, chauffeur_obligatoire, vedette, equipements, description, kilometrage, photo,
+        assurance_fin, visite_technique_fin)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22, current_date + $23::int, current_date + $24::int)
+      ON CONFLICT (immatriculation) DO NOTHING`,
+    [cat, ag, marque, modele, annee, immat, couleur, trans, carb, places, portes, bagages, qr, prix, caution, km, chauffeur, vedette, equip, DESCRIPTIONS[cat],
+      20000 + (immat.charCodeAt(5) * 397) % 60000, marque === 'Toyota' && modele.startsWith('Hilux') && couleur === 'Noir' ? '/assets/hilux.webp' : null,
+      immat.endsWith('B') ? 20 : 200, immat.endsWith('D') ? 12 : 150]);
+    n += rowCount;
+  }
+  return n;
+}
+
+export async function chargerDemo() {
+  if (config.production) throw new Error('Jeu de démonstration interdit en production.');
+  const hash = await hacher(MOT_DE_PASSE_DEMO);
+  await transaction(async (c) => {
+    await insererFlotte(c);
     const comptes = [
       ['admin', 'Admin', 'Démo', '+224620000001', 'admin@allbusiness224.demo', null],
       ['agent', 'Agent', 'Démo', '+224620000002', 'agent@allbusiness224.demo', null],
