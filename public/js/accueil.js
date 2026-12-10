@@ -8,7 +8,10 @@
     if (c.whatsapp) cta.querySelector('a[href="contact.html"]').outerHTML = `<a class="btn btn-contour btn-large" style="color:#fff;border-color:rgba(255,255,255,.6)" href="${waLien(c.whatsapp, 'Bonjour allbusiness224, je souhaite louer un véhicule.')}" target="_blank" rel="noopener">${icone('whatsapp')} WhatsApp</a>`;
   });
   document.querySelectorAll('[data-icone]').forEach((el) => { el.innerHTML = icone(el.dataset.icone); });
-  document.getElementById('visuel-chauffeur').innerHTML = illustration('4x4', 'blanc') + '<div class="centre petit texte-gris mt-1">Land Cruiser, Prado, Hilux : la flotte des longs trajets</div>';
+  document.getElementById('visuel-chauffeur').innerHTML = '<img src="assets/accueil/chauffeur.webp" alt="4x4 tout-terrain noir" width="800" height="451" loading="lazy">' + '<div class="centre petit texte-gris mt-1">Land Cruiser, Prado, Hilux : la flotte des longs trajets</div>';
+
+  // Visuels d'illustration générés par IA (public/assets/accueil/), un par catégorie.
+  const PHOTOS_CATEGORIES = ['economique', 'berline', 'suv', 'pick-up', '4x4', 'minibus', 'prestige'];
 
   const r = lireRecherche();
   formulaireRecherche(document.getElementById('recherche'), r, (n) => { location.href = urlRecherche('vehicules.html', n); });
@@ -21,7 +24,7 @@
     if (pick?.prixDepuis) { const p = document.getElementById('pastille-prix'); p.querySelector('b').textContent = gnf(pick.prixDepuis); p.hidden = false; }
     document.getElementById('categories').innerHTML = categories.filter((c) => c.nbVehicules > 0).map((c) => `
       <a class="carte-categorie" href="${urlRecherche('vehicules.html', { ...r, chauffeur: r.chauffeur || c.id === 'minibus' }, { categorie: c.id })}">
-        <div class="illus">${illustration(c.id, c.id === 'prestige' || c.id === 'pick-up' ? 'noir' : c.id === 'suv' ? 'gris' : 'blanc')}</div>
+        <div class="illus">${PHOTOS_CATEGORIES.includes(c.id) ? `<img src="assets/accueil/${c.id}.webp" alt="" loading="lazy">` : illustration(c.id, 'blanc')}</div>
         <h3>${echapper(c.nom)}</h3>
         <p>${echapper(c.description)}</p>
         <div class="depuis"><span>dès <b>${gnf(c.prixDepuis)}</b> / jour</span>${icone('fleche')}</div>
