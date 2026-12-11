@@ -77,6 +77,7 @@
       async vehicules() { return (await get('/admin/vehicules')).vehicules; },
       creerVehicule: (d) => post('/admin/vehicules', d),
       majVehicule: (id, d) => patch('/admin/vehicules/' + enc(id), d),
+      vehiculeUne: (id, aLaUne) => put('/admin/vehicules/' + enc(id) + '/une', { aLaUne }),
       photoVehicule: (id, fichier) => { const f = new FormData(); f.append('photo', fichier); return appel('POST', '/admin/vehicules/' + enc(id) + '/photo', f); },
       async agences() { return (await get('/admin/agences')).agences; },
       enregistrerAgence: (id, d) => put('/admin/agences/' + enc(id), d),

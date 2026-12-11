@@ -181,7 +181,7 @@
     contenu.innerHTML = entete(`Flotte <span class="texte-gris" style="font-size:1rem">(${vs.filter((v) => v.statut !== 'retire').length} véhicules)</span>`, estAdmin ? `<button class="btn btn-principal btn-petit" id="ajouter">${icone('plus')} Ajouter un véhicule</button>` : '') +
       `<div class="carte-admin tableau-wrap"><table class="tableau"><thead><tr><th></th><th>Véhicule</th><th>Catégorie</th><th>Agence</th><th class="num">Prix / jour</th><th class="num">Compteur</th><th>Échéances</th><th>État</th></tr></thead><tbody>
       ${vs.map((v) => `<tr class="cliquable" data-vehicule="${v.id}"><td><div class="miniature-photo">${visuelVehicule(v)}</div></td>
-        <td><b>${echapper(v.marque)} ${echapper(v.modele)}</b> ${v.vedette ? '<span class="badge or">vedette</span>' : ''}<br><span class="petit texte-gris">${echapper(v.immatriculation)} · ${v.annee} · ${transmission(v.transmission)}</span></td>
+        <td><b>${echapper(v.marque)} ${echapper(v.modele)}</b> ${v.vedette ? '<span class="badge or">vedette</span>' : ''} ${v.aLaUne ? '<span class="badge bleu">à la une</span>' : ''}<br><span class="petit texte-gris">${echapper(v.immatriculation)} · ${v.annee} · ${transmission(v.transmission)}</span></td>
         <td>${echapper(v.categorie.nom)}</td><td>${echapper(v.agence.nom)}</td><td class="num">${gnf(v.prixJour)}</td><td class="num">${nombre(v.kilometrage)} km</td>
         <td class="petit"><span class="${bientot(v.assuranceFin) ? 'erreur-champ' : ''}">Assur. ${dateSimple(v.assuranceFin)}</span><br><span class="${bientot(v.visiteTechniqueFin) ? 'erreur-champ' : ''}">Visite ${dateSimple(v.visiteTechniqueFin)}</span></td>
         <td><span class="badge ${{ disponible: 'vert', maintenance: 'orange', retire: 'gris' }[v.statut]}">${{ disponible: 'Disponible', maintenance: 'En entretien', retire: 'Retiré' }[v.statut]}</span></td></tr>`).join('')}
@@ -217,7 +217,8 @@
         <div class="champ"><label>Prix du km supplémentaire</label><input class="saisie" type="number" name="prixKmSupp" value="${val(v?.prixKmSupp, 2500)}"></div>
       </div>
       <div class="flex mb-1"><label class="case"><input type="checkbox" name="climatisation" ${!v || v.climatisation ? 'checked' : ''}> Climatisation</label><label class="case"><input type="checkbox" name="quatreRoues" ${v?.quatreRoues ? 'checked' : ''}> 4 roues motrices</label>
-        <label class="case"><input type="checkbox" name="chauffeurObligatoire" ${v?.chauffeurObligatoire ? 'checked' : ''}> Chauffeur obligatoire</label><label class="case"><input type="checkbox" name="vedette" ${v?.vedette ? 'checked' : ''}> Mis en avant</label></div>
+        <label class="case"><input type="checkbox" name="chauffeurObligatoire" ${v?.chauffeurObligatoire ? 'checked' : ''}> Chauffeur obligatoire</label><label class="case"><input type="checkbox" name="vedette" ${v?.vedette ? 'checked' : ''}> Mis en avant</label>
+        <label class="case" title="Affiché en grand sur la page d'accueil, avec sa photo et son prix. Un seul véhicule à la fois."><input type="checkbox" name="aLaUne" ${v?.aLaUne ? 'checked' : ''}> À la une de l'accueil</label></div>
       <div class="champ"><label>Équipements (un par ligne)</label><textarea class="saisie" name="equipements" rows="3">${val(v?.equipements.join('\n'))}</textarea></div>
       <div class="champ"><label>Description</label><textarea class="saisie" name="description" rows="3">${val(v?.description)}</textarea></div>
       </fieldset>
@@ -236,6 +237,7 @@
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const d = Object.fromEntries(new FormData(f));
+      const aLaUne = f.aLaUne.checked; delete d.aLaUne;
       const nombres = ['annee', 'places', 'portes', 'bagages', 'prixJour', 'caution', 'kmInclusJour', 'prixKmSupp', 'kilometrage'];
       const donnees = estAdmin ? {
         ...d, ...Object.fromEntries(nombres.map((k) => [k, Number(d[k])])),
@@ -243,7 +245,11 @@
         equipements: d.equipements.split('\n').map((x) => x.trim()).filter(Boolean), assuranceFin: d.assuranceFin || null, visiteTechniqueFin: d.visiteTechniqueFin || null,
       } : { statut: d.statut, kilometrage: Number(d.kilometrage), assuranceFin: d.assuranceFin || null, visiteTechniqueFin: d.visiteTechniqueFin || null };
       occupe(e.submitter, async () => {
-        try { if (v) await A.majVehicule(v.id, donnees); else await A.creerVehicule(donnees); notifier('Véhicule enregistré.', 'succes'); fermerPanneau(); flotte(); }
+        try {
+          const id = v ? (await A.majVehicule(v.id, donnees), v.id) : (await A.creerVehicule(donnees)).id;
+          if (estAdmin && aLaUne !== !!v?.aLaUne) await A.vehiculeUne(id, aLaUne);
+          notifier(aLaUne && !v?.aLaUne ? 'Véhicule enregistré et mis à la une de l’accueil.' : 'Véhicule enregistré.', 'succes'); fermerPanneau(); flotte();
+        }
         catch (err) { afficherErreurs(f, err); }
       });
     });

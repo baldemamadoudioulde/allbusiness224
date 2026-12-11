@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db.js';
 import { ErreurHttp } from '../lib/outils.js';
-import { contactPublic, grilleTarifs, reglagesSms } from '../lib/parametres.js';
+import { contactPublic, grilleTarifs, reglagesSms, parametres } from '../lib/parametres.js';
 import { DEGRESSIF, LIBELLES_OPTIONS, calculerDevis } from '../lib/tarifs.js';
 import { SELECT_VEHICULE, STATUTS_ACTIFS, vehiculePublic, reservationPublique, SELECT_RESERVATION } from '../lib/flotte.js';
 import { schemaDevis, preparer, estLibre } from '../lib/reservation.js';
@@ -20,18 +20,27 @@ routesPubliques.get('/contact', async (_req, res) => {
   res.json({ contact: await contactPublic() });
 });
 
+/** Véhicule choisi par l'administration pour la page d'accueil, s'il est disponible (sinon null). */
+async function vehiculeALaUne() {
+  const id = Number((await parametres())['accueil.vehicule_une']) || 0;
+  if (!id) return null;
+  const { rows: [v] } = await query(`${SELECT_VEHICULE} WHERE v.id = $1 AND v.statut = 'disponible'`, [id]);
+  return v ? vehiculePublic(v) : null;
+}
+
 /** Référentiel : agences, catégories, services et leurs prix. */
 routesPubliques.get('/referentiel', async (_req, res) => {
-  const [{ rows: agences }, { rows: categories }, tarifs] = await Promise.all([
+  const [{ rows: agences }, { rows: categories }, tarifs, une] = await Promise.all([
     query('SELECT id, nom, ville, adresse, telephone, horaires, aeroport FROM agences WHERE active ORDER BY ordre, nom'),
     query(`SELECT c.id, c.nom, c.description, c.age_minimum AS "ageMinimum", c.permis_annees AS "permisAnnees",
                   min(v.prix_jour)::int AS "prixDepuis", count(v.id)::int AS "nbVehicules"
              FROM categories c LEFT JOIN vehicules v ON v.categorie_id = c.id AND v.statut = 'disponible'
             GROUP BY c.id ORDER BY c.ordre`),
     grilleTarifs(),
+    vehiculeALaUne(),
   ]);
   cachePublic(res);
-  res.json({ agences, categories, tarifs, degressif: DEGRESSIF, options: LIBELLES_OPTIONS });
+  res.json({ agences, categories, tarifs, degressif: DEGRESSIF, options: LIBELLES_OPTIONS, une });
 });
 
 const schemaRecherche = z.object({

@@ -224,8 +224,25 @@ const erreurVehicule = (e) => {
 };
 
 routesAdmin.get('/vehicules', async (_req, res) => {
-  const { rows } = await query(`${SELECT_VEHICULE} ORDER BY v.statut = 'retire', a.ordre, c.ordre, v.marque, v.modele`);
-  res.json({ vehicules: rows.map(vehiculeInterne) });
+  const [{ rows }, p] = await Promise.all([
+    query(`${SELECT_VEHICULE} ORDER BY v.statut = 'retire', a.ordre, c.ordre, v.marque, v.modele`), parametres(),
+  ]);
+  const uneId = Number(p['accueil.vehicule_une']) || null;
+  res.json({ vehicules: rows.map((v) => ({ ...vehiculeInterne(v), aLaUne: v.id === uneId })) });
+});
+
+// Choix du véhicule affiché en grand sur la page d'accueil (un seul à la fois)
+routesAdmin.put('/vehicules/:id/une', admin, async (req, res) => {
+  const { aLaUne } = valider(z.object({ aLaUne: z.boolean() }), req.body);
+  const id = Number(req.params.id) || 0;
+  const { rows: [v] } = await query('SELECT statut FROM vehicules WHERE id = $1', [id]);
+  if (!v) throw new ErreurHttp(404, 'Véhicule introuvable.');
+  const actuel = Number((await parametres())['accueil.vehicule_une']) || 0;
+  if (aLaUne) {
+    if (v.statut === 'retire') throw new ErreurHttp(400, 'Un véhicule retiré de la flotte ne peut pas être à la une.');
+    await enregistrerParametres({ 'accueil.vehicule_une': String(id) }, req.utilisateur.id);
+  } else if (actuel === id) await enregistrerParametres({ 'accueil.vehicule_une': '' }, req.utilisateur.id);
+  res.json({ ok: true });
 });
 
 routesAdmin.post('/vehicules', admin, async (req, res) => {

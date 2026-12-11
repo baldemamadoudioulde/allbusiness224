@@ -554,3 +554,8 @@ textarea.saisie { min-height: 110px; resize: vertical; }
   .connexion-visuel p { font-size: 1.15rem; }
 }
 @media (max-width: 520px) { .connexion-cadre { margin: 1rem .6rem 2rem; } }
+
+/* Véhicule à la une : lien vers sa fiche, photo contenue quel que soit son format */
+.heros-lien { display: block; }
+.heros-visuel img#heros-image { width: 100%; height: auto; max-height: 380px; object-fit: contain; }
+.heros-visuel .pastille-prix { max-width: 60%; }

@@ -17,11 +17,29 @@
   formulaireRecherche(document.getElementById('recherche'), r, (n) => { location.href = urlRecherche('vehicules.html', n); });
 
   try {
-    const { categories, agences } = await Store.referentiel();
+    const { categories, agences, une } = await Store.referentiel();
     document.getElementById('chiffre-agences').textContent = agences.length;
     document.getElementById('chiffre-vehicules').textContent = categories.reduce((s, c) => s + c.nbVehicules, 0);
-    const pick = categories.find((c) => c.id === 'pick-up');
-    if (pick?.prixDepuis) { const p = document.getElementById('pastille-prix'); p.querySelector('b').textContent = gnf(pick.prixDepuis); p.hidden = false; }
+    const pastille = document.getElementById('pastille-prix');
+    if (une) {
+      // Véhicule choisi dans l'administration (Flotte › « À la une ») : sa photo, son nom et son prix
+      const nom = `${une.marque} ${une.modele}`;
+      const lien = document.getElementById('heros-lien');
+      lien.href = urlRecherche('vehicule.html', r, { id: une.id });
+      lien.setAttribute('aria-label', `${nom} : voir le véhicule`);
+      document.getElementById('pastille-libelle').textContent = nom;
+      pastille.querySelector('b').textContent = gnf(une.prixJour);
+      pastille.hidden = false;
+      if (une.photo) {
+        // L'image ne change qu'une fois la nouvelle photo chargée, pour éviter un cadre vide
+        const img = document.getElementById('heros-image'), nouvelle = new Image();
+        nouvelle.onload = () => { img.src = nouvelle.src; img.alt = nom; img.removeAttribute('width'); img.removeAttribute('height'); };
+        nouvelle.src = une.photo;
+      }
+    } else {
+      const pick = categories.find((c) => c.id === 'pick-up');
+      if (pick?.prixDepuis) { pastille.querySelector('b').textContent = gnf(pick.prixDepuis); pastille.hidden = false; }
+    }
     document.getElementById('categories').innerHTML = categories.filter((c) => c.nbVehicules > 0).map((c) => `
       <a class="carte-categorie" href="${urlRecherche('vehicules.html', { ...r, chauffeur: r.chauffeur || c.id === 'minibus' }, { categorie: c.id })}">
         <div class="illus">${PHOTOS_CATEGORIES.includes(c.id) ? `<img src="assets/accueil/${c.id}.webp" alt="" loading="lazy">` : illustration(c.id, 'blanc')}</div>
