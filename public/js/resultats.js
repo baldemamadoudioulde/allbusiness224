@@ -87,8 +87,10 @@
     }
   }
 
-  form.addEventListener('change', () => { majUrl(); charger(); });
-  form.addEventListener('reset', () => setTimeout(() => { majUrl(); charger(); }));
+  // Le titre propre à une catégorie (rendu par le serveur) redevient général dès que les filtres changent
+  const titreGeneral = () => { document.querySelector('.entete-page h1').textContent = 'Véhicules disponibles'; };
+  form.addEventListener('change', () => { titreGeneral(); majUrl(); charger(); });
+  form.addEventListener('reset', () => setTimeout(() => { titreGeneral(); majUrl(); charger(); }));
   document.getElementById('tri').addEventListener('change', () => { majUrl(); charger(); });
   const panneau = document.getElementById('filtres');
   document.getElementById('ouvrir-filtres').addEventListener('click', () => panneau.classList.add('ouvert'));

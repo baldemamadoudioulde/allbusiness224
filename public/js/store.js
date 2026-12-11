@@ -47,7 +47,15 @@
     async majProfil(d) { session = (await patch('/auth/profil', d)).utilisateur; return session; },
 
     /* ---- Public ---- */
-    async referentiel() { referentiel ??= await get('/referentiel'); return referentiel; },
+    async referentiel() {
+      // Les pages rendues par le serveur embarquent le référentiel : pas de requête supplémentaire au chargement
+      if (!referentiel) {
+        const embarque = document.getElementById('ab224-referentiel');
+        try { referentiel = embarque ? JSON.parse(embarque.textContent) : null; } catch (e) { referentiel = null; }
+      }
+      referentiel ??= await get('/referentiel');
+      return referentiel;
+    },
     async contact() { return (await get('/contact')).contact; },
     async vehicules(filtres) { return (await get('/vehicules' + qs(filtres))).vehicules; },
     vehicule: (id) => get('/vehicules/' + enc(id)),

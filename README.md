@@ -40,6 +40,23 @@ Deux rôles : **agent d'agence** et **administrateur**.
 - **Flotte** : ajout et modification des véhicules, photo (Vercel Blob public), statut (disponible, en entretien, retiré), compteur, échéances. Un agent ne peut changer que l'état, le compteur et les échéances.
 - **Clients**, **demandes** (devis entreprise, contact) ; pour l'administrateur : **agences**, **personnel**, **paramètres** (coordonnées, numéros marchands Orange Money / MTN, coordonnées bancaires, tarifs des services, réglages SMS) et **journal des SMS**.
 
+## Référencement (SEO) et assistants IA
+
+- **Pages rendues par le serveur** : l'accueil, la liste des véhicules (et une page par catégorie, `vehicules.html?categorie=4x4`) et chaque fiche (`vehicule.html?id=…`) sont produites par `server/routes/pages.js` à partir des gabarits de `server/pages/`. Google, Bing et les robots des assistants IA, qui n'exécutent pas toujours le JavaScript, y lisent les vrais véhicules, prix et titres ; le script de la page prend ensuite le relais.
+- **Balises** : titre et description propres à chaque page, adresse canonique, Open Graph et Twitter (image de partage `assets/og.jpg`), géolocalisation (Conakry).
+- **Données structurées schema.org** : `AutoRental` (agence, adresse, horaires, zone desservie), `WebSite`, `FAQPage`, `OfferCatalog`, fil d'Ariane, `ItemList` et `Product`/`Car` avec offre en GNF par jour.
+- **`/sitemap.xml`** et **`/llms.txt`** (résumé du site, de la flotte et des tarifs pour les assistants IA) sont générés depuis la base ; `robots.txt` les signale et écarte les pages privées.
+- **En-tête et pied de page** écrits dans le HTML de toutes les pages (liens et coordonnées lisibles sans JavaScript). Après une modification de `server/lib/seo.js` : `npm run pages`.
+- **Nom de domaine** : définir `URL_PUBLIQUE` (ex. `https://www.allbusiness224.com`) dans Vercel ; le déploiement reporte cette adresse dans les balises canoniques, le plan du site et `robots.txt`.
+- **À faire par l'entreprise** : déclarer le site dans Google Search Console et Bing Webmaster Tools (envoyer `sitemap.xml`), et créer la fiche Google Business Profile de l'agence de Lambanyi avec la même adresse et le même téléphone.
+
+## Performance
+
+- Polices Inter et Montserrat hébergées sur le site (`public/fonts/`, préchargées) : plus aucune requête vers un service tiers.
+- CSS et JS servis avec une empreinte de contenu (`style.css?v=…`, ajoutée par `server/outils/construire.js` au déploiement) et gardés en cache un an ; images en cache un jour.
+- Le référentiel (agences, catégories, tarifs) est embarqué dans les pages rendues par le serveur : une requête de moins au chargement.
+- Pages, recherche et fiches mises en cache quelques minutes sur le CDN de Vercel.
+
 ## Architecture
 
 - **Pages** : HTML, CSS et JavaScript sans compilation (`public/`). `public/js/store.js` est le client de l'API, `public/js/ui.js` les composants communs (en-tête, pied de page, recherche, illustrations des véhicules quand la photo manque).

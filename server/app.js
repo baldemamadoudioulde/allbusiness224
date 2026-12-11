@@ -8,6 +8,7 @@ import { routesAuth } from './routes/auth.js';
 import { routesPubliques } from './routes/public.js';
 import { routesReservations } from './routes/reservations.js';
 import { routesAdmin } from './routes/admin.js';
+import { routesPages } from './routes/pages.js';
 
 export function creerApp() {
   const app = express();
@@ -32,6 +33,8 @@ export function creerApp() {
   api.use('/', routesPubliques);
   api.use((_req, _res) => { throw new ErreurHttp(404, 'Adresse inconnue.'); });
   app.use('/api', api);
+  // Pages rendues par le serveur (référencement) : accueil, véhicules, fiche, sitemap.xml, llms.txt
+  app.use(routesPages);
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, _next) => {

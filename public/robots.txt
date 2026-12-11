@@ -1,0 +1,11 @@
+# allbusiness224 — moteurs de recherche et assistants IA bienvenus sur les pages publiques
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /compte.html
+Disallow: /connexion.html
+Disallow: /reserver.html
+Disallow: /reservation.html
+
+Sitemap: https://allbusiness224.vercel.app/sitemap.xml

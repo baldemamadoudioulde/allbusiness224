@@ -251,7 +251,7 @@
         <span>${c.telephone ? `${icone('telephone')} <a href="${telLien(c.telephone)}">${echapper(c.telephone)}</a>` : ''} ${c.horaires ? `&nbsp;·&nbsp; ${echapper(c.horaires)}` : ''}</span>
       </div></div>
       <header class="entete"><div class="conteneur">
-        <a class="logo" href="index.html" aria-label="allbusiness224, accueil"><img src="assets/logo-symbole.png" alt="" width="46" height="43"><span>ALLBUSINESS<b>224</b></span></a>
+        <a class="logo" href="index.html" aria-label="allbusiness224, accueil"><img src="assets/logo-symbole.webp" alt="" width="46" height="43"><span>ALLBUSINESS<b>224</b></span></a>
         <nav class="nav" id="nav" aria-label="Navigation principale">${liens.map(([h, t]) => `<a href="${h}" ${pageActive === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
         <div class="entete-actions">
           ${s ? `<a class="btn btn-contour btn-petit" href="${s.role === 'client' ? 'compte.html' : 'admin.html'}">${icone('utilisateur')} <span class="btn-texte">${echapper(s.prenom)}</span></a>`
@@ -267,7 +267,7 @@
       pied.outerHTML = `<footer class="pied"><div class="conteneur">
         <div class="pied-grille">
           <div>
-            <a class="logo" href="index.html"><img src="assets/logo-symbole.png" alt="" width="40" height="38"><span>ALLBUSINESS<b>224</b></span></a>
+            <a class="logo" href="index.html"><img src="assets/logo-symbole.webp" alt="" width="40" height="38"><span>ALLBUSINESS<b>224</b></span></a>
             <p class="petit">Location de véhicules en Guinée : citadines, berlines, SUV, pick-up, 4x4 et minibus, avec ou sans chauffeur, à Conakry et dans tout le pays.</p>
             <div class="moyens-paiement" aria-label="Moyens de paiement acceptés"><span class="moyen om">Orange Money</span><span class="moyen mtn">MTN MoMo</span><span class="moyen">Espèces</span><span class="moyen">Virement</span></div>
           </div>

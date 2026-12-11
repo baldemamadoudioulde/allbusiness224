@@ -94,6 +94,7 @@ routesAuth.post('/mot-de-passe-oublie', async (req, res) => {
 });
 
 routesAuth.post('/reinitialiser', async (req, res) => {
+  await limiter(`reinit-ip:${req.ip}`, 20, 15);
   const d = valider(z.object({ telephone, code: z.string().trim().regex(/^\d{6}$/, 'Code à 6 chiffres attendu.'), motDePasse: z.string() }), req.body);
   const erreur = politique(d.motDePasse);
   if (erreur) throw new ErreurHttp(400, erreur, { motDePasse: erreur });

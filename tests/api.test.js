@@ -184,3 +184,39 @@ test('demandes entreprise', async () => {
   const admin = await connecte('620000001');
   assert.equal((await admin.get('/api/admin/demandes')).body.demandes[0].entreprise, 'Mine X');
 });
+
+test('pages rendues par le serveur pour le référencement', async () => {
+  const a = agent();
+  const accueil = await a.get('/');
+  assert.equal(accueil.status, 200);
+  assert.match(accueil.text, /<link rel="canonical" href="https:\/\/[^"]+\/">/);
+  assert.match(accueil.text, /"@type":"AutoRental"/);
+  assert.match(accueil.text, /"@type":"FAQPage"/);
+  assert.match(accueil.text, /class="carte-categorie" href="vehicules.html\?categorie=pick-up"/);   // catégories dans le HTML
+  assert.match(accueil.text, /<script type="application\/json" id="ab224-referentiel">[^<]+<\/script>\s*<script src="js\/store.js/);
+  assert.match(accueil.headers['content-security-policy'], /script-src 'self'/);
+
+  const liste = await a.get('/vehicules.html?categorie=pick-up');
+  assert.match(liste.text, /<h1>Location pick-up 4x4 en Guinée<\/h1>/);
+  assert.match(liste.text, /canonical" href="[^"]+\/vehicules.html\?categorie=pick-up"/);
+  assert.match(liste.text, new RegExp(`href="vehicule.html\\?id=${idHilux}"`));
+
+  const fiche = await a.get(`/vehicule.html?id=${idHilux}`);
+  assert.equal(fiche.status, 200);
+  assert.match(fiche.text, /<title>Location Toyota Hilux[^<]*GNF\/jour/);
+  assert.match(fiche.text, /"@type":\["Product","Car"\]/);
+  assert.match(fiche.text, /"priceCurrency":"GNF"/);
+  const absente = await a.get('/vehicule.html?id=999999');
+  assert.equal(absente.status, 404);
+  assert.match(absente.text, /<meta name="robots" content="noindex">/);
+  // Le contenu fourni par la base est échappé dans le HTML
+  await query(`UPDATE vehicules SET description = '<script>alert(1)</script>' WHERE id = $1`, [idHilux]);
+  assert.doesNotMatch((await a.get(`/vehicule.html?id=${idHilux}`)).text, /<script>alert/);
+
+  const plan = await a.get('/sitemap.xml');
+  assert.match(plan.headers['content-type'], /xml/);
+  assert.match(plan.text, new RegExp(`vehicule.html\\?id=${idHilux}</loc>`));
+  const llms = await a.get('/llms.txt');
+  assert.match(llms.text, /^# allbusiness224/);
+  assert.match(llms.text, /Toyota Hilux/);
+});
