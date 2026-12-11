@@ -59,6 +59,21 @@ try {
       [process.env.ADMIN_PRENOM || 'Direction', process.env.ADMIN_NOM || 'allbusiness224', tel, await hacher(mdp)]);
     console.log(`Compte d’administration créé pour ${telephoneLisible(tel)}. Changez son mot de passe après la première connexion.`);
   }
+  // Administrateur supplémentaire (ADMIN2_*) : créé une seule fois s'il n'existe aucun compte avec ce numéro.
+  // Un compte déjà présent n'est jamais modifié (mot de passe, rôle), même si les variables changent.
+  const tel2 = normaliserTelephone(process.env.ADMIN2_TELEPHONE || '');
+  if (tel2) {
+    const mdp2 = process.env.ADMIN2_MOT_DE_PASSE_INITIAL || '';
+    const email2 = (process.env.ADMIN2_EMAIL || '').trim().toLowerCase() || null;
+    const { rowCount: existe } = await query('SELECT 1 FROM utilisateurs WHERE telephone = $1 OR (email IS NOT NULL AND email = $2)', [tel2, email2]);
+    if (existe) console.log(`Compte ${telephoneLisible(tel2)} déjà présent : rien à faire.`);
+    else if (politique(mdp2)) console.log('ADMIN2_MOT_DE_PASSE_INITIAL absent ou trop faible : administrateur supplémentaire non créé.');
+    else {
+      await query(`INSERT INTO utilisateurs (role, prenom, nom, telephone, email, mot_de_passe_hash) VALUES ('admin', $1, $2, $3, $4, $5)`,
+        [process.env.ADMIN2_PRENOM || 'Administration', process.env.ADMIN2_NOM || 'allbusiness224', tel2, email2, await hacher(mdp2)]);
+      console.log(`Administrateur supplémentaire créé pour ${telephoneLisible(tel2)}. Changez son mot de passe après la première connexion.`);
+    }
+  }
   // Flotte d'exemple sur le site en ligne : chargée une seule fois quand AB_FLOTTE_DEMO=1 (sans comptes ni réservations).
   // La marque enregistrée empêche de recréer au déploiement suivant les véhicules supprimés entre-temps.
   if (process.env.AB_FLOTTE_DEMO === '1') {

@@ -71,7 +71,7 @@ npm test
 1. Créer un projet Vercel relié à ce dépôt (Root Directory : la racine du dépôt).
 2. Ajouter une base **Neon** (Marketplace Vercel) : `DATABASE_URL` est renseignée automatiquement. Si la base est partagée avec une autre application, définir `AB_BASE_NOM=allbusiness224` : une base dédiée est créée au déploiement.
 3. Ajouter un store **Vercel Blob** (photos des véhicules).
-4. Définir `ADMIN_TELEPHONE` et `ADMIN_MOT_DE_PASSE_INITIAL` : le premier administrateur est créé au déploiement. Changer ce mot de passe après la première connexion.
+4. Définir `ADMIN_TELEPHONE` et `ADMIN_MOT_DE_PASSE_INITIAL` : le premier administrateur est créé au déploiement. Changer ce mot de passe après la première connexion. Un second administrateur peut être créé de la même façon avec `ADMIN2_TELEPHONE`, `ADMIN2_MOT_DE_PASSE_INITIAL` (et `ADMIN2_PRENOM`, `ADMIN2_NOM`, `ADMIN2_EMAIL`) ; les comptes suivants se créent dans Administration › Personnel.
 5. Après le déploiement, dans l'administration : renseigner les agences, la flotte (avec photos), les numéros marchands Orange Money / MTN et les identifiants Nimba SMS.
 
 Le jeu de démonstration n'est **jamais** chargé en production : la flotte réelle se saisit dans l'administration.
