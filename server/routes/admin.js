@@ -7,9 +7,10 @@ import { ErreurHttp, telephoneLisible } from '../lib/outils.js';
 import { exigerPersonnel, exigerConnexion } from '../lib/sessions.js';
 import { valider, texte, texteFacultatif, telephone, emailFacultatif, date } from '../lib/validation.js';
 import { parametres, enregistrerParametres, clesParametres } from '../lib/parametres.js';
-import { SELECT_VEHICULE, SELECT_RESERVATION, vehiculeInterne, reservationPublique, journaliser, dateSms, STATUTS_ACTIFS } from '../lib/flotte.js';
+import { SELECT_VEHICULE, SELECT_RESERVATION, vehiculeInterne, reservationPublique, journaliser, STATUTS_ACTIFS } from '../lib/flotte.js';
 import { deposerPhoto } from '../lib/stockage.js';
 import { envoyerSms } from '../lib/sms.js';
+import { SMS } from '../lib/sms-textes.js';
 import { hacher, politique } from '../lib/mots-de-passe.js';
 
 export const routesAdmin = Router();
@@ -90,7 +91,8 @@ async function transition(req, etatsPermis, fn) {
     return fn(c, r);
   });
 }
-const telClient = async (r) => (await query('SELECT telephone FROM utilisateurs WHERE id = $1', [r.client_id])).rows[0].telephone;
+/** Téléphone et langue du client d'une réservation (les SMS lui sont écrits dans sa langue). */
+const clientResa = async (r) => (await query('SELECT telephone, langue FROM utilisateurs WHERE id = $1', [r.client_id])).rows[0];
 
 routesAdmin.post('/reservations/:id/confirmer', async (req, res) => {
   const r = await transition(req, ['en_attente'], async (c, r) => {
@@ -99,7 +101,8 @@ routesAdmin.post('/reservations/:id/confirmer', async (req, res) => {
     return r;
   });
   const { rows: [a] } = await query('SELECT nom, adresse FROM agences WHERE id = $1', [r.agence_depart_id]);
-  await envoyerSms(await telClient(r), `allbusiness224 : reservation ${r.reference} CONFIRMEE. Rendez-vous le ${dateSms(r.debut)} a ${a.nom} (${a.adresse}) avec votre piece d'identite${r.avec_chauffeur ? '' : ' et votre permis'}.`, 'confirmation');
+  const cl = await clientResa(r);
+  await envoyerSms(cl.telephone, SMS.confirmation({ reference: r.reference, debut: r.debut, agence: a.nom, adresse: a.adresse, avecChauffeur: r.avec_chauffeur }, cl.langue), 'confirmation');
   res.json({ ok: true });
 });
 
@@ -155,7 +158,8 @@ routesAdmin.post('/reservations/:id/annuler', async (req, res) => {
     await journaliser(c, r.id, req.utilisateur.id, 'annulation', `Par l’agence : ${motif}`);
     return r;
   });
-  await envoyerSms(await telClient(r), `allbusiness224 : votre reservation ${r.reference} a ete annulee (${motif}). Contactez-nous pour une solution de remplacement.`, 'annulation');
+  const cl = await clientResa(r);
+  await envoyerSms(cl.telephone, SMS.annulationAgence({ reference: r.reference, motif }, cl.langue), 'annulation');
   res.json({ ok: true });
 });
 

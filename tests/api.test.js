@@ -123,7 +123,7 @@ test('réservation : connexion exigée, conducteur contrôlé, double réservati
 
 test('client : ses réservations seulement, annulation, suivi par référence', async () => {
   const client = await connecte('620112233');
-  const { body: { reference } } = await client.post('/api/reservations', reservation({ debut: dans(60), fin: dans(62), modePaiement: 'orange_money', paiementReference: 'MP2612.AB.123' }));
+  const { body: { reference } } = await client.post('/api/reservations', reservation({ vehiculeId: idHilux, debut: dans(120), fin: dans(122), modePaiement: 'orange_money', paiementReference: 'MP2612.AB.123' }));
   const detail = await client.get(`/api/reservations/${reference}`);
   assert.equal(detail.body.reservation.paiementStatut, 'a_verifier');
   assert.equal(detail.body.annulable, true);
@@ -252,4 +252,20 @@ test('version anglaise sous /en/ et numéros internationaux', async () => {
   // Un visiteur étranger peut réserver avec son numéro international
   const inscrit = await agent().post('/api/auth/inscription', { prenom: 'John', nom: 'Smith', telephone: '+44 7700 900123', motDePasse: 'Voyage2026!' });
   assert.equal(inscrit.status, 201, JSON.stringify(inscrit.body));
+});
+
+test('SMS dans la langue du client (site anglais)', async () => {
+  const a = request.agent(app);
+  const post = (u, corps) => a.post(u).set('X-AB224', '1').set('X-AB224-Langue', 'en').send(corps);
+  assert.equal((await post('/api/auth/inscription', { prenom: 'Emma', nom: 'Brown', telephone: '+1 415 555 0134', motDePasse: 'Travel2026!' })).status, 201);
+  const ok = await post('/api/reservations', reservation({ vehiculeId: idHilux, debut: dans(120), fin: dans(122), conducteur: { ...reservation().conducteur, nom: 'Emma Brown', telephone: '+14155550134' } }));
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  const sms = () => smsEnvoyes.filter((s) => s.message.includes(ok.body.reference)).map((s) => s.message);
+  assert.ok(sms().some((m) => /^allbusiness224: booking .+ registered\. .+pick-up \d{2}\/\d{2} at \d{2}:\d{2} \(Conakry - Lambanyi \(head office\)\)\. Total \d{1,3}(,\d{3})+ GNF/.test(m)), sms().join('\n'));
+  const { rows: [r] } = await query('SELECT id FROM reservations WHERE reference = $1', [ok.body.reference]);
+  const admin = await connecte('620000001');
+  assert.equal((await admin.post(`/api/admin/reservations/${r.id}/confirmer`, {})).status, 200);
+  assert.ok(sms().some((m) => m.includes('CONFIRMED') && m.includes('with your ID and driving licence')), sms().join('\n'));
+  // Un client du site français reste en français
+  assert.ok(smsEnvoyes.some((s) => s.message.startsWith('allbusiness224 : reservation') && s.message.includes('enregistree')));
 });

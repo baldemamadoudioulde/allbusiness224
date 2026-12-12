@@ -10,6 +10,7 @@ import { schemaReservation, preparer, controlerConducteur } from '../lib/reserva
 import { nouvelleReference, reservationPublique, SELECT_RESERVATION, journaliser, dateSms } from '../lib/flotte.js';
 import { limiter } from '../lib/limites.js';
 import { envoyerSms } from '../lib/sms.js';
+import { SMS, langueRequete } from '../lib/sms-textes.js';
 
 export const routesReservations = Router();
 routesReservations.use(exigerConnexion());
@@ -53,7 +54,10 @@ routesReservations.post('/', async (req, res) => {
     }
   }
   const tel = req.utilisateur.telephone;
-  await envoyerSms(tel, `allbusiness224 : reservation ${r.reference} enregistree. ${v.marque} ${v.modele}, depart ${dateSms(d.debut)} (${agenceDepart.nom}). Total ${devis.total.toLocaleString('fr-FR')} GNF. Nous vous confirmons tres vite.`, 'reservation');
+  // Langue du site utilisé pour réserver : mémorisée pour les SMS suivants (confirmation, annulation)
+  const langue = langueRequete(req);
+  await query('UPDATE utilisateurs SET langue = $2 WHERE id = $1 AND langue <> $2', [req.utilisateur.id, langue]);
+  await envoyerSms(tel, SMS.reservation({ reference: r.reference, vehicule: `${v.marque} ${v.modele}`, debut: d.debut, agence: agenceDepart.nom, total: devis.total }, langue), 'reservation');
   const { telephoneEquipe } = await reglagesSms();
   if (telephoneEquipe) await envoyerSms(telephoneEquipe, `allbusiness224 : nouvelle reservation ${r.reference} - ${v.marque} ${v.modele} du ${dateSms(d.debut)}, client ${req.utilisateur.prenom} ${req.utilisateur.nom} ${telephoneLisible(tel)}.`, 'reservation-equipe');
   res.status(201).json({ reference: r.reference });
@@ -91,7 +95,7 @@ routesReservations.post('/:ref/annuler', async (req, res) => {
     await c.query(`UPDATE reservations SET statut = 'annulee', annulee_par = 'client', motif_annulation = $2, updated_at = now() WHERE id = $1`, [r.id, motif]);
     await journaliser(c, r.id, req.utilisateur.id, 'annulation', `Par le client : ${motif}`);
   });
-  await envoyerSms(req.utilisateur.telephone, `allbusiness224 : votre reservation ${r.reference} est annulee.${r.paiement_statut === 'paye' ? ' Le remboursement vous sera verse sous 7 jours.' : ''}`, 'annulation');
+  await envoyerSms(req.utilisateur.telephone, SMS.annulationClient({ reference: r.reference, rembourse: r.paiement_statut === 'paye' }, langueRequete(req)), 'annulation');
   res.json({ ok: true });
 });
 

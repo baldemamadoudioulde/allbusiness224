@@ -6,6 +6,7 @@ import { ouvrirSession, fermerSession, utilisateurPublic, exigerConnexion } from
 import { limiter, effacerTentatives } from '../lib/limites.js';
 import { normaliserTelephone, empreinte, codeSms, ErreurHttp } from '../lib/outils.js';
 import { envoyerSms } from '../lib/sms.js';
+import { SMS, langueRequete } from '../lib/sms-textes.js';
 import { valider, telephone, texte, texteFacultatif, emailFacultatif } from '../lib/validation.js';
 
 export const routesAuth = Router();
@@ -29,8 +30,8 @@ routesAuth.post('/inscription', async (req, res) => {
     const { rows: [existe] } = await c.query('SELECT 1 FROM utilisateurs WHERE telephone = $1 OR ($2::text IS NOT NULL AND lower(email) = lower($2))', [d.telephone, d.email]);
     if (existe) throw new ErreurHttp(409, 'Un compte existe déjà avec ce numéro ou cette adresse e-mail. Connectez-vous ou utilisez « Mot de passe oublié ».');
     const { rows: [n] } = await c.query(
-      `INSERT INTO utilisateurs (role, prenom, nom, telephone, email, entreprise, mot_de_passe_hash) VALUES ('client',$1,$2,$3,$4,$5,$6) RETURNING *`,
-      [d.prenom, d.nom, d.telephone, d.email, d.entreprise, hash]);
+      `INSERT INTO utilisateurs (role, prenom, nom, telephone, email, entreprise, mot_de_passe_hash, langue) VALUES ('client',$1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [d.prenom, d.nom, d.telephone, d.email, d.entreprise, hash, langueRequete(req)]);
     await ouvrirSession(res, n.id, c);
     return n;
   });
@@ -49,6 +50,7 @@ routesAuth.post('/connexion', async (req, res) => {
   if (!u) { await verificationFactice(motDePasse); throw new ErreurHttp(401, 'Identifiant ou mot de passe incorrect.'); }
   if (!(await verifier(u.mot_de_passe_hash, motDePasse))) throw new ErreurHttp(401, 'Identifiant ou mot de passe incorrect.');
   await effacerTentatives(cle);
+  if (u.role === 'client' && u.langue !== langueRequete(req)) await query('UPDATE utilisateurs SET langue = $2 WHERE id = $1', [u.id, langueRequete(req)]);
   await ouvrirSession(res, u.id);
   res.json({ utilisateur: utilisateurPublic(u) });
 });
@@ -87,8 +89,9 @@ routesAuth.post('/mot-de-passe-oublie', async (req, res) => {
     await query(`UPDATE codes_reinitialisation SET utilise = true WHERE utilisateur_id = $1 AND NOT utilise`, [u.id]);
     await query(`INSERT INTO codes_reinitialisation (utilisateur_id, code_hash, expire_at) VALUES ($1, $2, now() + interval '15 minutes')`,
       [u.id, empreinte(`${u.id}:${code}`)]);
-    await envoyerSms(tel, `allbusiness224 : votre code de reinitialisation est ${code}. Il expire dans 15 minutes. Ne le communiquez a personne.`, 'reinitialisation',
-      { journal: 'allbusiness224 : votre code de reinitialisation est ******. (code masque dans le journal)' });
+    const langue = langueRequete(req);
+    await envoyerSms(tel, SMS.reinitialisation(code, langue), 'reinitialisation',
+      { journal: `${SMS.reinitialisation('******', langue)} (code masque dans le journal)` });
   }
   res.json({ message: MESSAGE_ENVOI });
 });

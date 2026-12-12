@@ -10,7 +10,10 @@
 
   async function appel(methode, chemin, corps) {
     const options = { method: methode, headers: { Accept: 'application/json' }, credentials: 'same-origin' };
-    if (methode !== 'GET') options.headers['X-AB224'] = '1';   // exigé par le serveur pour toute écriture (anti-CSRF)
+    if (methode !== 'GET') {
+      options.headers['X-AB224'] = '1';   // exigé par le serveur pour toute écriture (anti-CSRF)
+      options.headers['X-AB224-Langue'] = document.documentElement.lang === 'en' ? 'en' : 'fr';   // langue des SMS envoyés au client
+    }
     if (corps instanceof FormData) options.body = corps;
     else if (corps !== undefined) { options.headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(corps); }
     let res;
