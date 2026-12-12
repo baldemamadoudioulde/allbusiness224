@@ -424,3 +424,22 @@ test('documents en anglais : protocole, facture, lien /en, SMS et réponse', asy
   await admin.post(`/api/admin/documents/facture/${fa.body.facture.id}/sms`, { telephone: '+447700900123' });
   assert.ok(smsEnvoyes.some((s) => s.message.startsWith('allbusiness224: your invoice') && s.message.includes('/en/document.html')));
 });
+
+test('export PDF des factures et protocoles', async () => {
+  const admin = await connecte('620000001');
+  const lignes = Array.from({ length: 35 }, (_, i) => ({ designation: `Location véhicule n° ${i + 1} – « mission » Boké`, quantite: 2, unite: 'jour', prixUnitaire: 450000 }));
+  const { body: { facture: f } } = await admin.post('/api/admin/factures', { type: 'proforma', clientNom: 'Société Minière', lignes, remise: 100000, tvaPct: 18 });
+  const pdf = await agent().get(`/api/documents/${f.jeton}/pdf`).buffer(true).parse((r, cb) => { const m = []; r.on('data', (c) => m.push(c)); r.on('end', () => cb(null, Buffer.concat(m))); });
+  assert.equal(pdf.status, 200);
+  assert.match(pdf.headers['content-type'], /application\/pdf/);
+  assert.match(pdf.headers['content-disposition'], /attachment; filename="PF-\d{4}-\d{4}\.pdf"/);
+  assert.equal(pdf.body.subarray(0, 5).toString(), '%PDF-');
+  assert.ok(pdf.body.length > 5000);
+  assert.equal((await agent().get('/api/documents/jeton-inexistant-0000000000/pdf')).status, 404);
+  // Protocole en brouillon : pas de PDF sans être de l'équipe
+  const { body: { protocole: p } } = await admin.post('/api/admin/protocoles', { modele: 'apporteur', langue: 'en', partenaireRaisonSociale: 'Hotel X', partenaireRepresentant: 'Jane Doe' });
+  assert.equal((await agent().get(`/api/documents/${p.jeton}/pdf`)).status, 404);
+  const pdfP = await admin.get(`/api/documents/${p.jeton}/pdf`);
+  assert.equal(pdfP.status, 200);
+  assert.match(pdfP.headers['content-disposition'], /PP-\d{4}-\d{3}-protocole\.pdf/);
+});

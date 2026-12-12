@@ -9,7 +9,7 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 30,
-      "includeFiles": "{server/**,public/*.html,public/js/i18n.js}"
+      "includeFiles": "{server/**,public/*.html,public/js/i18n.js,public/js/documents-communs.js,public/assets/logo-symbole.png}"
     }
   },
   "rewrites": [

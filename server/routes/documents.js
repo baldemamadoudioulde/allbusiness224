@@ -16,6 +16,7 @@ import { basePublique } from '../lib/seo.js';
 import { langueRequete } from '../lib/sms-textes.js';
 import { t } from '../lib/traduction.js';
 import { MODELES, conditionsParDefaut, genererProtocole } from '../lib/modeles-protocole.js';
+import { pdfFacture, pdfProtocole } from '../lib/pdf-documents.js';
 
 export const routesDocumentsAdmin = Router();
 export const routesDocumentsPublics = Router();
@@ -402,6 +403,22 @@ routesDocumentsPublics.get('/:jeton', async (req, res) => {
   for (const k of ['id', 'reservationId', 'demandeId', 'proformaId', 'creePar', 'consulteeAt', 'consulteAt', 'jeton']) delete document[k];
   if (d.genre === 'facture') delete document.notes;
   res.json({ genre: d.genre, document, entreprise: await infosEntreprise(), apercu: estPersonnel(req) });
+});
+
+/** Export PDF direct (téléchargement), mêmes règles d'accès que la lecture. */
+routesDocumentsPublics.get('/:jeton/pdf', async (req, res) => {
+  await limiter(`document-pdf:${req.ip}`, 60, 15);
+  const d = await trouverParJeton(req.params.jeton);
+  if (!d || (d.genre === 'protocole' && d.ligne.statut === 'brouillon' && !estPersonnel(req))) throw new ErreurHttp(404, 'Document introuvable. Vérifiez le lien reçu.');
+  if (!estPersonnel(req)) {
+    if (d.genre === 'facture' && !d.ligne.consultee_at) await query('UPDATE factures SET consultee_at = now() WHERE id = $1', [d.ligne.id]);
+    if (d.genre === 'protocole' && !d.ligne.consulte_at) await query('UPDATE protocoles SET consulte_at = now() WHERE id = $1', [d.ligne.id]);
+  }
+  const e = await infosEntreprise();
+  const contenu = d.genre === 'facture' ? await pdfFacture(facturePublique(d.ligne), e) : await pdfProtocole(protocolePublic(d.ligne), e);
+  const nom = `${d.ligne.numero}${d.genre === 'protocole' ? '-protocole' : ''}.pdf`.replace(/[^\w.-]/g, '');
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `${req.query.voir ? 'inline' : 'attachment'}; filename="${nom}"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' });
+  res.send(contenu);
 });
 
 routesDocumentsPublics.post('/:jeton/reponse', async (req, res) => {

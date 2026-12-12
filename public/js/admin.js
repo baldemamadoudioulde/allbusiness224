@@ -442,7 +442,8 @@
         <a class="btn btn-petit btn-whatsapp" href="${telephone ? UI.waLien(telephone, texte) : 'https://wa.me/?text=' + encodeURIComponent(texte)}" target="_blank" rel="noopener">${icone('whatsapp')} WhatsApp</a>
         <button type="button" class="btn btn-petit btn-contour" data-sms>${icone('sms')} SMS</button>
         <a class="btn btn-petit btn-contour" href="mailto:${echapper(email || '')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corpsMail)}">${icone('mail')} E-mail</a>
-        <a class="btn btn-petit btn-contour" href="${echapper(lien)}" target="_blank" rel="noopener">${icone('imprimer')} Aperçu / PDF</a>
+        <a class="btn btn-petit btn-contour" href="${echapper(lien)}" target="_blank" rel="noopener">${icone('imprimer')} Aperçu</a>
+        <a class="btn btn-petit btn-principal" href="/api/documents/${encodeURIComponent(jeton)}/pdf" download>${icone('fleche')} Télécharger le PDF</a>
       </div>`;
     zone.querySelector('[data-copier]').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(lien); } catch (e) { zone.querySelector('input').select(); document.execCommand('copy'); }
