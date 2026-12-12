@@ -12,6 +12,8 @@ import { deposerPhoto } from '../lib/stockage.js';
 import { envoyerSms } from '../lib/sms.js';
 import { notifier, canauxPush } from '../lib/push.js';
 import { PUSH } from '../lib/push-textes.js';
+import { emailClient, envoyerEmail } from '../lib/email.js';
+import { MAIL, MAIL_EQUIPE } from '../lib/email-modeles.js';
 import { SMS } from '../lib/sms-textes.js';
 import { hacher, politique } from '../lib/mots-de-passe.js';
 
@@ -106,6 +108,8 @@ routesAdmin.post('/reservations/:id/confirmer', async (req, res) => {
   const cl = await clientResa(r);
   await envoyerSms(cl.telephone, SMS.confirmation({ reference: r.reference, debut: r.debut, agence: a.nom, adresse: a.adresse, avecChauffeur: r.avec_chauffeur }, cl.langue), 'confirmation');
   await notifier(r.client_id, PUSH.confirmee({ reference: r.reference, debut: r.debut, agence: a.nom, avecChauffeur: r.avec_chauffeur }), 'confirmation');
+  const { rows: [x] } = await query(`SELECT v.marque, v.modele, ar.nom AS agence_retour FROM vehicules v, agences ar WHERE v.id = $1 AND ar.id = $2`, [r.vehicule_id, r.agence_retour_id]);
+  await emailClient(r.client_id, MAIL.confirmee({ reference: r.reference, vehicule: `${x.marque} ${x.modele}`, debut: r.debut, fin: r.fin, agence: a.nom, agenceRetour: x.agence_retour, adresse: a.adresse, avecChauffeur: r.avec_chauffeur }), 'confirmation', { idempotence: `confirmation-${r.reference}` });
   res.json({ ok: true });
 });
 
@@ -119,7 +123,10 @@ routesAdmin.post('/reservations/:id/paiement', async (req, res) => {
     return r;
   });
   // Le client est prévenu quand son paiement est reçu ou remboursé (pas d'un retour à « non payé »)
-  if (d.statut !== 'non_paye' && rp.paiement_statut !== d.statut) await notifier(rp.client_id, PUSH.paiement({ reference: rp.reference, statut: d.statut }), 'paiement');
+  if (d.statut !== 'non_paye' && rp.paiement_statut !== d.statut) {
+    await notifier(rp.client_id, PUSH.paiement({ reference: rp.reference, statut: d.statut }), 'paiement');
+    await emailClient(rp.client_id, MAIL.paiement({ reference: rp.reference, statut: d.statut, total: rp.montant_total, ref: d.reference || rp.paiement_reference }), 'paiement');
+  }
   res.json({ ok: true });
 });
 
@@ -135,6 +142,7 @@ routesAdmin.post('/reservations/:id/remise', async (req, res) => {
   });
   const { rows: [ar] } = await query('SELECT nom FROM agences WHERE id = $1', [rr.agence_retour_id]);
   await notifier(rr.client_id, PUSH.remise({ reference: rr.reference, fin: rr.fin, agenceRetour: ar.nom }), 'remise');
+  await emailClient(rr.client_id, MAIL.remise({ reference: rr.reference, fin: rr.fin, agenceRetour: ar.nom, km: d.km }), 'remise');
   res.json({ ok: true });
 });
 
@@ -158,6 +166,7 @@ routesAdmin.post('/reservations/:id/retour', async (req, res) => {
     return { parcourus, kmSupp, frais, r };
   });
   await notifier(bilan.r.client_id, PUSH.retour({ reference: bilan.r.reference, frais: bilan.frais }), 'retour');
+  await emailClient(bilan.r.client_id, MAIL.retour({ reference: bilan.r.reference, frais: bilan.frais, parcourus: bilan.parcourus }), 'retour');
   delete bilan.r;
   res.json({ ok: true, ...bilan });
 });
@@ -172,6 +181,7 @@ routesAdmin.post('/reservations/:id/annuler', async (req, res) => {
   const cl = await clientResa(r);
   await envoyerSms(cl.telephone, SMS.annulationAgence({ reference: r.reference, motif }, cl.langue), 'annulation');
   await notifier(r.client_id, PUSH.annuleeAgence({ reference: r.reference, motif }), 'annulation');
+  await emailClient(r.client_id, MAIL.annuleeAgence({ reference: r.reference, motif }), 'annulation');
   res.json({ ok: true });
 });
 
@@ -392,6 +402,9 @@ routesAdmin.put('/parametres', admin, async (req, res) => {
     if (k === 'facture.tva_pct' && !/^\d{1,2}(\.\d{1,2})?$/.test(v)) throw new ErreurHttp(400, 'Taux de TVA invalide.', { [k]: 'Pourcentage attendu, ex. 18.' });
     if (['facture.validite_jours', 'facture.echeance_jours'].includes(k) && !/^\d{1,3}$/.test(v)) throw new ErreurHttp(400, 'Nombre de jours invalide.', { [k]: 'Nombre de jours attendu.' });
     if (k === 'sms.mode' && !['production', 'test', 'desactive'].includes(v)) throw new ErreurHttp(400, 'Mode SMS invalide.');
+    if (k === 'email.mode' && !['production', 'test', 'desactive'].includes(v)) throw new ErreurHttp(400, 'Mode e-mail invalide.');
+    if (k === 'email.expediteur' && v !== '' && !/^([^<>@\n]{1,80} <)?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>?$/.test(v)) throw new ErreurHttp(400, 'Expéditeur invalide.', { [k]: 'Ex. allbusiness224 <reservations@votre-domaine.com>' });
+    if (['email.adresse_test', 'email.equipe'].includes(k) && v !== '' && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v)) throw new ErreurHttp(400, 'Adresse e-mail invalide.', { [k]: 'Adresse e-mail attendue.' });
   }
   await enregistrerParametres(valeurs, req.utilisateur.id);
   res.json({ ok: true });
@@ -400,6 +413,16 @@ routesAdmin.get('/sms', admin, async (_req, res) => {
   const { rows } = await query('SELECT * FROM sms ORDER BY created_at DESC LIMIT 200');
   res.json({ sms: rows });
 });
+// E-mails : journal et essai
+routesAdmin.get('/emails', admin, async (_req, res) => {
+  const { rows } = await query('SELECT * FROM emails ORDER BY created_at DESC LIMIT 200');
+  res.json({ emails: rows, resend: !!process.env.RESEND_API_KEY });
+});
+routesAdmin.post('/emails/essai', admin, async (req, res) => {
+  const { email } = valider(z.object({ email: z.string().trim().email('Adresse e-mail invalide.').max(200) }), req.body);
+  res.json(await envoyerEmail(email, MAIL_EQUIPE.essai(), 'essai', { utilisateurId: req.utilisateur.id }));
+});
+
 // Notifications push : appareils abonnés, canaux configurés et derniers envois
 routesAdmin.get('/push', admin, async (_req, res) => {
   const [{ rows: appareils }, { rows: journal }] = await Promise.all([

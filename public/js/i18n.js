@@ -8,6 +8,8 @@
   const EN = {
     /* ---------- Application installable (PWA) ---------- */
     "Installer l'application": "Install the app",
+    "Pour recevoir le récapitulatif et le suivi de vos réservations.": "To receive the summary and updates of your bookings.",
+    "Recevoir par e-mail la confirmation, le suivi et les rappels de mes réservations": "Receive booking confirmation, updates and reminders by email",
     "Notifications refusées. Autorisez-les dans les réglages du navigateur pour ce site.": "Notifications blocked. Allow them for this site in your browser settings.",
     "Notifications refusées. Autorisez-les dans les réglages du téléphone pour allbusiness224.": "Notifications blocked. Allow them for allbusiness224 in your phone settings.",
     "Enregistrement impossible.": "Registration failed.",

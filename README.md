@@ -93,6 +93,15 @@ Les clients et l'équipe reçoivent des notifications sur téléphone, tablette 
 - **Technique** : Web Push avec clés VAPID (variables `VAPID_PUBLIQUE` / `VAPID_PRIVEE` si définies, sinon créées automatiquement et gardées en base), FCM et APNs pour les applications natives (`server/lib/push.js`). Les appareils désinstallés sont supprimés automatiquement. Les rappels sont envoyés par une tâche planifiée Vercel privée, toutes les heures (`api/rappels.mjs`, `schedules` dans `vercel.json`).
 - **Journal** : onglet *SMS et notifications* de l'administration.
 
+## Notifications par e-mail
+
+Le client reçoit un e-mail à chaque étape de sa réservation : récapitulatif à l'enregistrement, confirmation, annulation, paiement enregistré, remise des clés, retour, et rappels la veille du départ et du retour (même tâche planifiée que les push). L'équipe reçoit les nouvelles réservations, annulations, paiements signalés, demandes de contact et réponses aux documents, à l'adresse « E-mails reçus par l'équipe » (sinon l'e-mail de contact).
+
+- Envoi par l'API **Resend** (`RESEND_API_KEY`). Sans clé, les e-mails sont seulement journalisés (« simulé »).
+- Le client peut les désactiver dans « Mon espace » ; la langue (FR/EN) suit celle de son compte.
+- Admin → Paramètres → « E-mails (Resend) » : mode test (tout est redirigé vers une adresse), expéditeur, e-mail de l'équipe, bouton d'essai. Le journal se trouve dans « SMS, e-mails, notifications ».
+- L'expéditeur doit appartenir à un domaine vérifié chez Resend ; avec `onboarding@resend.dev`, Resend n'envoie qu'au propriétaire du compte.
+
 ## Performance
 
 - Polices Inter et Montserrat hébergées sur le site (`public/fonts/`, préchargées) : plus aucune requête vers un service tiers.

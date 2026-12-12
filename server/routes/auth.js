@@ -125,10 +125,10 @@ routesAuth.post('/reinitialiser', async (req, res) => {
 
 /** Mise à jour des coordonnées du compte. */
 routesAuth.patch('/profil', exigerConnexion(), async (req, res) => {
-  const d = valider(z.object({ prenom: texte(1, 80), nom: texte(1, 80), email: emailFacultatif, entreprise: texteFacultatif(120) }), req.body);
+  const d = valider(z.object({ prenom: texte(1, 80), nom: texte(1, 80), email: emailFacultatif, entreprise: texteFacultatif(120), emailsActifs: z.boolean().optional() }), req.body);
   try {
-    const { rows: [u] } = await query('UPDATE utilisateurs SET prenom=$2, nom=$3, email=$4, entreprise=$5 WHERE id=$1 RETURNING *',
-      [req.utilisateur.id, d.prenom, d.nom, d.email, d.entreprise]);
+    const { rows: [u] } = await query('UPDATE utilisateurs SET prenom=$2, nom=$3, email=$4, entreprise=$5, emails_actifs = coalesce($6, emails_actifs) WHERE id=$1 RETURNING *',
+      [req.utilisateur.id, d.prenom, d.nom, d.email, d.entreprise, d.emailsActifs ?? null]);
     res.json({ utilisateur: utilisateurPublic(u) });
   } catch (e) {
     if (e.code === '23505') throw new ErreurHttp(409, 'Cette adresse e-mail est déjà utilisée par un autre compte.', { email: 'Adresse déjà utilisée.' });

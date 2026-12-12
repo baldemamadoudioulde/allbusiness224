@@ -5,6 +5,8 @@
 import { query } from '../db.js';
 import { notifier } from './push.js';
 import { PUSH } from './push-textes.js';
+import { emailClient } from './email.js';
+import { MAIL } from './email-modeles.js';
 
 export async function envoyerRappels() {
   const { rows: departs } = await query(`
@@ -13,9 +15,10 @@ export async function envoyerRappels() {
      WHERE v.id = r.vehicule_id AND a.id = r.agence_depart_id
        AND r.statut = 'confirmee' AND r.rappel_depart_at IS NULL
        AND r.debut BETWEEN now() + interval '12 hours' AND now() + interval '24 hours'
-    RETURNING r.reference, r.debut, r.client_id, a.nom AS agence, v.marque, v.modele`);
+    RETURNING r.reference, r.debut, r.fin, r.client_id, a.nom AS agence, v.marque, v.modele`);
   for (const r of departs) {
     await notifier(r.client_id, PUSH.rappelDepart({ reference: r.reference, debut: r.debut, agence: r.agence, vehicule: `${r.marque} ${r.modele}` }), 'rappel-depart');
+    await emailClient(r.client_id, MAIL.rappelDepart({ reference: r.reference, debut: r.debut, agence: r.agence, vehicule: `${r.marque} ${r.modele}` }), 'rappel-depart', { idempotence: `rappel-depart-${r.reference}` });
   }
   const { rows: retours } = await query(`
     UPDATE reservations r SET rappel_retour_at = now()
@@ -26,6 +29,7 @@ export async function envoyerRappels() {
     RETURNING r.reference, r.fin, r.client_id, a.nom AS agence`);
   for (const r of retours) {
     await notifier(r.client_id, PUSH.rappelRetour({ reference: r.reference, fin: r.fin, agence: r.agence }), 'rappel-retour');
+    await emailClient(r.client_id, MAIL.rappelRetour({ reference: r.reference, fin: r.fin, agence: r.agence }), 'rappel-retour', { idempotence: `rappel-retour-${r.reference}` });
   }
   return { departs: departs.length, retours: retours.length };
 }

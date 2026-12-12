@@ -12,6 +12,8 @@ import { limiter } from '../lib/limites.js';
 import { envoyerSms } from '../lib/sms.js';
 import { notifier } from '../lib/push.js';
 import { PUSH_EQUIPE } from '../lib/push-textes.js';
+import { emailClient, emailEquipe } from '../lib/email.js';
+import { MAIL, MAIL_EQUIPE } from '../lib/email-modeles.js';
 import { SMS, langueRequete } from '../lib/sms-textes.js';
 
 export const routesReservations = Router();
@@ -61,6 +63,10 @@ routesReservations.post('/', async (req, res) => {
   await query('UPDATE utilisateurs SET langue = $2 WHERE id = $1 AND langue <> $2', [req.utilisateur.id, langue]);
   await envoyerSms(tel, SMS.reservation({ reference: r.reference, vehicule: `${v.marque} ${v.modele}`, debut: d.debut, agence: agenceDepart.nom, total: devis.total }, langue), 'reservation');
   const { telephoneEquipe } = await reglagesSms();
+  const recap = { reference: r.reference, vehicule: `${v.marque} ${v.modele}`, debut: d.debut, fin: d.fin, agence: agenceDepart.nom, agenceRetour: agenceRetour.nom,
+    avecChauffeur: devis.avecChauffeur, total: devis.total, caution: devis.caution, modePaiement: d.modePaiement, annulationHeures: (await grilleTarifs()).annulationHeures };
+  await emailClient(req.utilisateur.id, MAIL.reservation(recap), 'reservation', { idempotence: `reservation-${r.reference}` });
+  await emailEquipe(MAIL_EQUIPE.reservation({ ...recap, client: `${req.utilisateur.prenom} ${req.utilisateur.nom}`, telephone: telephoneLisible(tel), email: req.utilisateur.email, note: d.note }), 'reservation-equipe');
   await notifier('equipe', PUSH_EQUIPE.reservation({ reference: r.reference, vehicule: `${v.marque} ${v.modele}`, debut: d.debut, client: `${req.utilisateur.prenom} ${req.utilisateur.nom}`, total: devis.total }), 'reservation-equipe');
   if (telephoneEquipe) await envoyerSms(telephoneEquipe, `allbusiness224 : nouvelle reservation ${r.reference} - ${v.marque} ${v.modele} du ${dateSms(d.debut)}, client ${req.utilisateur.prenom} ${req.utilisateur.nom} ${telephoneLisible(tel)}.`, 'reservation-equipe');
   res.status(201).json({ reference: r.reference });
@@ -100,6 +106,8 @@ routesReservations.post('/:ref/annuler', async (req, res) => {
   });
   await envoyerSms(req.utilisateur.telephone, SMS.annulationClient({ reference: r.reference, rembourse: r.paiement_statut === 'paye' }, langueRequete(req)), 'annulation');
   await notifier('equipe', PUSH_EQUIPE.annulationClient({ reference: r.reference, motif }), 'annulation-equipe');
+  await emailClient(req.utilisateur.id, MAIL.annuleeClient({ reference: r.reference, rembourse: r.paiement_statut === 'paye' }), 'annulation');
+  await emailEquipe(MAIL_EQUIPE.annulationClient({ reference: r.reference, motif, rembourse: r.paiement_statut === 'paye' }), 'annulation-equipe');
   res.json({ ok: true });
 });
 
@@ -116,5 +124,6 @@ routesReservations.post('/:ref/paiement', async (req, res) => {
     await journaliser(c, r.id, req.utilisateur.id, 'paiement_signale', `${LIB_PAIEMENT[d.mode]} réf. ${d.reference}`);
   });
   await notifier('equipe', PUSH_EQUIPE.paiementSignale({ reference: r.reference, mode: LIB_PAIEMENT[d.mode], ref: d.reference }), 'paiement-equipe');
+  await emailEquipe(MAIL_EQUIPE.paiementSignale({ reference: r.reference, mode: LIB_PAIEMENT[d.mode], ref: d.reference }), 'paiement-equipe');
   res.json({ ok: true });
 });

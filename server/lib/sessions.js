@@ -24,7 +24,7 @@ export async function chargerUtilisateur(req, _res, next) {
   const jeton = req.cookies?.[COOKIE];
   if (!jeton || jeton.length > 100) return next();
   const { rows: [u] } = await query(
-    `SELECT u.id, u.role, u.prenom, u.nom, u.telephone, u.email, u.entreprise
+    `SELECT u.id, u.role, u.prenom, u.nom, u.telephone, u.email, u.entreprise, u.emails_actifs
        FROM sessions s JOIN utilisateurs u ON u.id = s.utilisateur_id
       WHERE s.empreinte = $1 AND s.expire_at > now() AND u.actif`, [empreinte(jeton)]);
   req.utilisateur = u || null;
@@ -40,5 +40,5 @@ export const exigerConnexion = (...roles) => (req, _res, next) => {
 export const exigerPersonnel = exigerConnexion('agent', 'admin');
 
 export const utilisateurPublic = (u) => u && ({
-  id: u.id, role: u.role, prenom: u.prenom, nom: u.nom, telephone: u.telephone, email: u.email, entreprise: u.entreprise ?? null,
+  id: u.id, role: u.role, prenom: u.prenom, nom: u.nom, telephone: u.telephone, email: u.email, entreprise: u.entreprise ?? null, emailsActifs: u.emails_actifs ?? true,
 });

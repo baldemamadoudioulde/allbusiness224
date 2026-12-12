@@ -28,10 +28,10 @@
   } catch (e) { zone.innerHTML = `<div class="encadre erreur">${echapper(e.message)}</div>`; }
 
   const fp = document.getElementById('f-profil');
-  fp.prenom.value = s.prenom; fp.nom.value = s.nom; fp.email.value = s.email || ''; fp.entreprise.value = s.entreprise || '';
+  fp.prenom.value = s.prenom; fp.nom.value = s.nom; fp.email.value = s.email || ''; fp.entreprise.value = s.entreprise || ''; fp.emailsActifs.checked = s.emailsActifs !== false;
   document.getElementById('p-tel').value = s.telephone;
   fp.addEventListener('submit', (e) => { e.preventDefault(); occupe(e.submitter, async () => {
-    try { await Store.majProfil({ prenom: fp.prenom.value, nom: fp.nom.value, email: fp.email.value || null, entreprise: fp.entreprise.value || null }); notifier('Coordonnées enregistrées.', 'succes'); }
+    try { await Store.majProfil({ prenom: fp.prenom.value, nom: fp.nom.value, email: fp.email.value || null, entreprise: fp.entreprise.value || null, emailsActifs: fp.emailsActifs.checked }); notifier('Coordonnées enregistrées.', 'succes'); }
     catch (err) { afficherErreurs(fp, err); }
   }); });
   document.getElementById('deconnexion').addEventListener('click', async () => { await Store.deconnecter(); location.href = 'index.html'; });

@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 
-process.env.NIMBA_SERVICE_ID = 'test'; process.env.NIMBA_SECRET = 'test'; process.env.NIMBA_EXPEDITEUR = 'AB224';
+process.env.RESEND_API_KEY = 're_test'; process.env.NIMBA_SERVICE_ID = 'test'; process.env.NIMBA_SECRET = 'test'; process.env.NIMBA_EXPEDITEUR = 'AB224';
 const { migrer } = await import('../server/migrer.js');
 const { chargerDemo, MOT_DE_PASSE_DEMO } = await import('../server/demo.js');
 const { creerApp } = await import('../server/app.js');
@@ -12,10 +12,13 @@ const { definirEnvoyeur } = await import('../server/lib/sms.js');
 const { calculerDevis, nbJours } = await import('../server/lib/tarifs.js');
 const { definirEnvoyeurPush } = await import('../server/lib/push.js');
 const { envoyerRappels } = await import('../server/lib/rappels.js');
+const { definirEnvoyeurEmail } = await import('../server/lib/email.js');
 
 const app = creerApp();
 const smsEnvoyes = [];
 definirEnvoyeur(async ({ numero, message }) => { smsEnvoyes.push({ numero, message }); return 'ref-test'; });
+const emailsEnvoyes = [];
+definirEnvoyeurEmail(async (m) => { emailsEnvoyes.push(m); return `em_${emailsEnvoyes.length}`; });
 const pushEnvoyes = [];
 definirEnvoyeurPush(async (a, n) => { pushEnvoyes.push({ adresse: a.adresse, canal: a.canal, ...n }); return a.adresse.includes('perime') ? 'perime' : 'ok'; });
 
@@ -519,4 +522,56 @@ test('notifications push : abonnements, réservations, rappels, appareils périm
   // Désabonnement (et à la déconnexion, côté navigateur)
   assert.equal((await client.del('/api/push/abonnements', { adresse: web.abonnement.endpoint })).status, 200);
   assert.equal((await client.get('/api/push/etat')).body.appareils, 1);
+});
+
+test('e-mails de réservation : récapitulatif, équipe, langue, refus du client, journal', async () => {
+  const client = await connecte('620112233');   // f.camara@exemple.gn
+  emailsEnvoyes.length = 0;
+  const cree = await client.post('/api/reservations', reservation({ vehiculeId: idHilux, debut: dans(140), fin: dans(143), note: '<script>alert(1)</script>' }));
+  assert.equal(cree.status, 201, JSON.stringify(cree.body));
+  const { reference } = cree.body;
+  const recap = emailsEnvoyes.find((m) => m.a === 'f.camara@exemple.gn');
+  assert.ok(recap, 'récapitulatif envoyé au client');
+  assert.equal(recap.sujet, `Réservation ${reference} enregistrée – allbusiness224`);
+  assert.match(recap.html, new RegExp(reference));
+  assert.match(recap.html, /Total TTC/);
+  assert.match(recap.texte, /Voir ma réservation : http/);
+  assert.equal(recap.idempotence, `reservation-${reference}`);
+  const equipe = emailsEnvoyes.find((m) => m.a === 'allbusiness0019@gmail.com');
+  assert.match(equipe.sujet, new RegExp(`Nouvelle réservation ${reference}`));
+  assert.ok(!equipe.html.includes('<script>'), 'saisie du client échappée');
+  assert.match(equipe.html, /&lt;script&gt;/);
+
+  // Confirmation, en anglais pour un client du site anglais
+  await query(`UPDATE utilisateurs SET langue = 'en' WHERE telephone = '+224620112233'`);
+  const { rows: [{ id }] } = await query('SELECT id FROM reservations WHERE reference = $1', [reference]);
+  const admin = await connecte('620000001');
+  emailsEnvoyes.length = 0;
+  assert.equal((await admin.post(`/api/admin/reservations/${id}/confirmer`)).status, 200);
+  assert.equal(emailsEnvoyes.length, 1);
+  assert.equal(emailsEnvoyes[0].sujet, `Booking ${reference} confirmed – allbusiness224`);
+  assert.match(emailsEnvoyes[0].html, /\/en\/reservation\.html\?ref=/);
+  await query(`UPDATE utilisateurs SET langue = 'fr' WHERE telephone = '+224620112233'`);
+
+  // Le client refuse les e-mails depuis son espace
+  const profil = await client.patch('/api/auth/profil', { prenom: 'Fatoumata', nom: 'Camara', email: 'f.camara@exemple.gn', emailsActifs: false });
+  assert.equal(profil.body.utilisateur.emailsActifs, false);
+  emailsEnvoyes.length = 0;
+  await admin.post(`/api/admin/reservations/${id}/paiement`, { statut: 'paye' });
+  assert.equal(emailsEnvoyes.length, 0, 'plus d’e-mail au client');
+  await client.patch('/api/auth/profil', { prenom: 'Fatoumata', nom: 'Camara', email: 'f.camara@exemple.gn', emailsActifs: true });
+
+  // Réglages, mode test et journal
+  assert.equal((await admin.put('/api/admin/parametres', { 'email.expediteur': 'pas une adresse' })).status, 400);
+  assert.equal((await admin.put('/api/admin/parametres', { 'email.mode': 'test', 'email.adresse_test': 'essai@exemple.gn' })).status, 200);
+  emailsEnvoyes.length = 0;
+  const essai = await admin.post('/api/admin/emails/essai', { email: 'quelquun@exemple.gn' });
+  assert.equal(essai.body.statut, 'envoye');
+  assert.equal(emailsEnvoyes[0].a, 'essai@exemple.gn');
+  assert.match(emailsEnvoyes[0].sujet, /^\[TEST quelquun@exemple\.gn\]/);
+  await admin.put('/api/admin/parametres', { 'email.mode': 'production', 'email.adresse_test': '' });
+  const j = await admin.get('/api/admin/emails');
+  assert.ok(j.body.emails.some((e) => e.motif === 'confirmation' && e.statut === 'envoye'));
+  assert.equal(j.body.resend, true);
+  assert.equal((await client.get('/api/admin/emails')).status, 403);
 });

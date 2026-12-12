@@ -15,7 +15,7 @@
     ['tableau', 'Tableau de bord', 'tableau'], ['reservations', 'Réservations', 'liste'], ['planning', 'Planning', 'calendrier'],
     ['flotte', 'Flotte', 'voiture'], ['clients', 'Clients', 'groupe'], ['demandes', 'Demandes', 'message'],
     ['factures', 'Factures', 'argent'], ['protocoles', 'Partenariats', 'entreprise'],
-    ...(estAdmin ? [['agences', 'Agences', 'lieu'], ['personnel', 'Personnel', 'utilisateur'], ['parametres', 'Paramètres', 'reglages'], ['sms', 'SMS et notifications', 'sms']] : []),
+    ...(estAdmin ? [['agences', 'Agences', 'lieu'], ['personnel', 'Personnel', 'utilisateur'], ['parametres', 'Paramètres', 'reglages'], ['sms', 'SMS, e-mails, notifications', 'sms']] : []),
   ];
   const menu = document.getElementById('menu');
   menu.innerHTML = RUBRIQUES.map(([id, nom, ic]) => `<button type="button" data-rubrique="${id}">${icone(ic)} ${nom}<span class="compteur cache" data-compteur="${id}"></span></button>`).join('');
@@ -409,27 +409,39 @@
         ${champ('sms.numero_test', 'Numéro de test')}${champ('sms.expediteur', 'Nom d’expéditeur')}${champ('sms.service_id', 'Service ID')}${champ('sms.secret', 'Secret', 'Laisser tel quel pour ne pas le changer', 'password')}
         ${champ('sms.telephone_equipe', 'Téléphone de l’équipe', 'Prévenu à chaque réservation et demande')}</div>
         <div class="flex"><input class="saisie" id="tel-test" placeholder="Numéro pour un SMS d’essai" style="max-width:260px"><button class="btn btn-contour btn-petit" type="button" id="essai">Envoyer un SMS d’essai</button></div></div>
+      <div class="carte-admin"><h2>E-mails (Resend)</h2><div class="double">
+        <div class="champ"><label>Mode</label><select class="saisie" name="email.mode">${[['production', 'Envoi réel'], ['test', 'Test (tout vers l’adresse de test)'], ['desactive', 'Désactivé']].map(([k, l]) => `<option value="${k}" ${p['email.mode'] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        ${champ('email.expediteur', 'Expéditeur', 'Adresse d’un domaine vérifié chez Resend, ex. allbusiness224 <reservations@votre-domaine.com>')}
+        ${champ('email.equipe', 'E-mail de l’équipe', 'Reçoit les nouvelles réservations et demandes (vide : e-mail de contact)')}${champ('email.adresse_test', 'Adresse de test')}</div>
+        <p class="petit texte-gris">Les clients qui ont renseigné leur e-mail reçoivent le récapitulatif, la confirmation, le paiement, la remise des clés, le retour et les rappels. Les réponses arrivent à l’e-mail de contact.</p>
+        <div class="flex"><input class="saisie" id="email-test" type="email" placeholder="Adresse pour un e-mail d’essai" style="max-width:260px"><button class="btn btn-contour btn-petit" type="button" id="essai-email">Envoyer un e-mail d’essai</button></div></div>
       <button class="btn btn-principal btn-large" type="submit">Enregistrer les paramètres</button></form>`;
     const f = document.getElementById('f-param');
     f.addEventListener('submit', (e) => { e.preventDefault(); occupe(e.submitter, async () => {
       try { await A.enregistrerParametres(Object.fromEntries(new FormData(f))); reglagesDocs = null; notifier('Paramètres enregistrés.', 'succes'); } catch (err) { afficherErreurs(f, err); }
     }); });
+    document.getElementById('essai-email').addEventListener('click', (e) => occupe(e.currentTarget, async () => {
+      try { const r = await A.essaiEmail(document.getElementById('email-test').value); notifier(r.statut === 'envoye' ? 'E-mail d’essai envoyé.' : `Non envoyé : ${r.erreur || r.statut}`, r.statut === 'envoye' ? 'succes' : 'erreur'); } catch (err) { notifier(err.message, 'erreur'); }
+    }));
     document.getElementById('essai').addEventListener('click', (e) => occupe(e.currentTarget, async () => {
       try { const r = await A.testSms(document.getElementById('tel-test').value); notifier(r.statut === 'envoye' ? `SMS envoyé à ${r.telephone}.` : `Non envoyé : ${r.erreur || r.statut}`, r.statut === 'envoye' ? 'succes' : 'erreur'); } catch (err) { notifier(err.message, 'erreur'); }
     }));
   }
 
   async function sms() {
-    const [ls, p] = await Promise.all([A.sms(), A.push()]);
+    const [ls, p, m] = await Promise.all([A.sms(), A.push(), A.emails()]);
     const a = p.appareils, c = p.canaux;
     const canal = (ok, nom) => `<span class="badge ${ok ? 'vert' : 'gris'}">${nom} ${ok ? 'actif' : 'à configurer'}</span>`;
-    contenu.innerHTML = entete('Journal des SMS et notifications') + `
+    contenu.innerHTML = entete('Journal des SMS, e-mails et notifications') + `
       <div id="zone-push" class="mb-1"></div>
       <div class="carte-admin mb-1"><h2>${icone('cloche')} Notifications push</h2>
         <p class="texte-gris">${a.clients} appareil(s) client, ${a.equipe} appareil(s) de l’équipe — navigateur / application installée : ${a.web}, Android : ${a.android}, iPhone : ${a.ios}.</p>
         <p>${canal(c.web, 'Navigateur et application installée')} ${canal(c.android, 'Application Android')} ${canal(c.ios, 'Application iPhone')}</p>
         ${p.journal.length ? `<div class="tableau-wrap"><table class="tableau"><thead><tr><th>Date</th><th>Destinataire</th><th>Motif</th><th>Notification</th><th>Appareils</th></tr></thead><tbody>${p.journal.map((j) => `<tr><td class="petit">${dateHeure(j.created_at)}</td><td>${j.prenom ? echapper(`${j.prenom} ${j.nom}`) : 'Équipe'}</td><td>${echapper(j.motif)}</td><td class="petit">${echapper(j.titre)}</td><td><span class="badge ${j.reussis === j.appareils ? 'vert' : j.reussis ? 'or' : 'rouge'}">${j.reussis}/${j.appareils}</span>${j.erreur ? `<br><span class="petit texte-gris">${echapper(j.erreur)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : vide('Aucune notification envoyée pour l’instant.')}
       </div>
+      <div class="carte-admin mb-1 tableau-wrap"><h2>${icone('message')} E-mails</h2>
+        ${m.resend ? '' : '<div class="encadre mb-1"><span>Resend n’est pas encore relié au projet Vercel : les e-mails sont journalisés sans être envoyés.</span></div>'}
+        ${m.emails.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Destinataire</th><th>Motif</th><th>Sujet</th><th>État</th></tr></thead><tbody>${m.emails.map((x) => `<tr><td class="petit">${dateHeure(x.created_at)}</td><td>${echapper(x.destinataire)}</td><td>${echapper(x.motif)}</td><td class="petit">${echapper(x.sujet)}</td><td><span class="badge ${{ envoye: 'vert', echec: 'rouge', simule: 'gris' }[x.statut]}">${x.statut}</span>${x.erreur ? `<br><span class="petit texte-gris">${echapper(x.erreur)}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : vide('Aucun e-mail.')}</div>
       <div class="carte-admin tableau-wrap"><h2>${icone('sms')} SMS</h2>${ls.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Destinataire</th><th>Motif</th><th>Message</th><th>État</th></tr></thead><tbody>${ls.map((s) => `<tr><td class="petit">${dateHeure(s.created_at)}</td><td>${echapper(s.telephone)}</td><td>${echapper(s.motif)}</td><td class="petit">${echapper(s.message)}</td><td><span class="badge ${{ envoye: 'vert', echec: 'rouge', simule: 'gris' }[s.statut]}">${s.statut}</span>${s.erreur ? `<br><span class="petit texte-gris">${echapper(s.erreur)}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : vide('Aucun SMS.')}</div>`;
     UI.push.carte(document.getElementById('zone-push'), { equipe: true });
   }

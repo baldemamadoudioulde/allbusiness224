@@ -50,6 +50,11 @@ const CLES = {
   'sms.service_id': () => config.sms.serviceId || '',
   'sms.secret': () => config.sms.secret || '',
   'sms.telephone_equipe': () => '',
+  // E-mails (Resend) : la clé RESEND_API_KEY vient de l'intégration Vercel ; l'expéditeur doit être un domaine vérifié chez Resend
+  'email.mode': () => process.env.EMAIL_MODE || 'production',
+  'email.expediteur': () => process.env.EMAIL_EXPEDITEUR || 'allbusiness224 <onboarding@resend.dev>',
+  'email.adresse_test': () => '',
+  'email.equipe': () => '',
 };
 export const clesParametres = Object.keys(CLES);
 
@@ -114,6 +119,15 @@ export async function grilleTarifs() {
     gpsJour: n('gps_jour'), siegeEnfantJour: n('siege_enfant_jour'), conducteurAdditionnelJour: n('conducteur_additionnel_jour'),
     protectionJour: n('protection_jour'), livraison: n('livraison'), allerSimpleVille: n('aller_simple_ville'),
     allerSimpleInterville: n('aller_simple_interville'), annulationHeures: n('annulation_heures'),
+  };
+}
+
+/** Réglages des e-mails. L'équipe reçoit les alertes à « email.equipe », sinon à l'e-mail de contact du site. */
+export async function reglagesEmail() {
+  const p = await parametres();
+  return {
+    mode: p['email.mode'], expediteur: p['email.expediteur'], adresseTest: p['email.adresse_test'] || null,
+    equipe: p['email.equipe'] || p['contact.email'] || null, repondreA: p['contact.email'] || null, cle: process.env.RESEND_API_KEY || null,
   };
 }
 

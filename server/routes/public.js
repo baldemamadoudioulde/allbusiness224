@@ -12,6 +12,8 @@ import { limiter } from '../lib/limites.js';
 import { envoyerSms } from '../lib/sms.js';
 import { notifier } from '../lib/push.js';
 import { PUSH_EQUIPE } from '../lib/push-textes.js';
+import { emailEquipe } from '../lib/email.js';
+import { MAIL_EQUIPE } from '../lib/email-modeles.js';
 
 export const routesPubliques = Router();
 
@@ -127,6 +129,7 @@ routesPubliques.post('/demandes', async (req, res) => {
     [d.type, d.nom, d.entreprise, d.telephone, d.email, d.besoin, d.vehicules ?? null, d.duree, d.message]);
   const { telephoneEquipe } = await reglagesSms();
   await notifier('equipe', PUSH_EQUIPE.demande({ type: d.type, nom: d.nom, entreprise: d.entreprise }), 'demande');
+  await emailEquipe(MAIL_EQUIPE.demande(d), 'demande');
   if (telephoneEquipe) await envoyerSms(telephoneEquipe, `allbusiness224 : nouvelle demande ${d.type === 'entreprise' ? 'entreprise' : 'de contact'} de ${d.nom}${d.entreprise ? ` (${d.entreprise})` : ''}, ${d.telephone}.`, 'demande');
   res.status(201).json({ ok: true });
 });

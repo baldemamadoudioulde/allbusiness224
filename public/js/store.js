@@ -116,6 +116,8 @@
       enregistrerParametres: (d) => put('/admin/parametres', d),
       async sms() { return (await get('/admin/sms')).sms; },
       push: () => get('/admin/push'),
+      emails: () => get('/admin/emails'),
+      essaiEmail: (email) => post('/admin/emails/essai', { email }),
       testSms: (telephone) => post('/admin/sms/test', { telephone }),
       /* Factures pro forma et définitives */
       factures: (type, q) => get('/admin/factures' + qs({ type, q })),
