@@ -174,7 +174,7 @@ routesPages.get('/vehicules.html', async (req, res) => {
       : 'Comparez les véhicules à louer à Conakry et en Guinée : citadines, berlines, SUV, pick-up, 4x4, minibus et prestige. Prix total affiché avant de réserver, avec ou sans chauffeur.');
   const chemin = cat ? `vehicules.html?categorie=${cat.id}` : 'vehicules.html';
   const graphe = [
-    filAriane(BASE, [['Accueil', '/'], ['Véhicules', 'vehicules.html'], ...(cat ? [[cat.nom, chemin]] : [])]),
+    filAriane(BASE, [['Accueil', '/'], ['Véhicules', 'vehicules.html'], ...(cat ? [[cat.nom, chemin]] : [])], langue),
     { '@type': 'ItemList', name: en ? (cat ? `${catEn} rental` : 'Vehicles for rent') : (cat ? `Location ${nomCat}` : 'Véhicules à louer'), numberOfItems: liste.length,
       itemListElement: liste.map((v, i) => ({ '@type': 'ListItem', position: i + 1, url: urlLangue(BASE, `vehicule.html?id=${v.id}`, langue), name: `${v.marque} ${v.modele}` })) },
   ];
@@ -217,7 +217,7 @@ routesPages.get('/vehicule.html', async (req, res) => {
     : `Louez le ${nom} (${v.categorie.nom.toLowerCase()}) à ${ville} : ${v.places} places, boîte ${TRANSMISSION[v.transmission].toLowerCase()}, ${(CARBURANT[v.carburant] || '').toLowerCase()}, ${kmLib(v).toLowerCase()}. À partir de ${gnf(v.prixJour)} par jour, ${v.chauffeurObligatoire ? 'avec chauffeur' : 'avec ou sans chauffeur'}. Réservation en ligne.`;
   const chemin = `vehicule.html?id=${v.id}`;
   const graphe = [
-    filAriane(BASE, [['Accueil', '/'], ['Véhicules', 'vehicules.html'], [v.categorie.nom, `vehicules.html?categorie=${v.categorie.id}`], [nom, chemin]]),
+    filAriane(BASE, [['Accueil', '/'], ['Véhicules', 'vehicules.html'], [v.categorie.nom, `vehicules.html?categorie=${v.categorie.id}`], [nom, chemin]], langue),
     vehiculeLd(v, langue),
   ];
   html = remplirElement(html, 'fil-nom', echapper(nom));

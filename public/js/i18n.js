@@ -674,6 +674,7 @@
     [/^(.+) — rendue au retour du véhicule · aucune caution avec chauffeur$/, (m, x) => `${x} — returned when the vehicle is returned · no deposit with a driver`],
     [/^par virement : (.+)$/, (m, x) => `by bank transfer: ${x}`],
     [/^au numéro marchand$/, () => 'to the merchant number'],
+    [/^(\d{1,3}(?: \d{3})+) GNF$/, (m, n) => `${n.replace(/ /g, ',')} GNF`],
     [/^› (.+)$/, (m, x, t) => `› ${t(x, true)}`],
     [/^· (.+)$/, (m, x, t) => `· ${t(x, true)}`],
     [/^(.+) : voir le véhicule$/, (m, v) => `${v}: view vehicle`],

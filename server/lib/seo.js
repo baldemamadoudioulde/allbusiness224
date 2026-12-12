@@ -65,9 +65,9 @@ export function grapheEntreprise(base = URL_SITE, contact = CONTACT_DEFAUT, lang
 }
 
 /** Fil d'Ariane : [['Accueil', '/'], ['Véhicules', '/vehicules.html'], …] */
-export const filAriane = (base, etapes) => ({
+export const filAriane = (base, etapes, langue = 'fr') => ({
   '@type': 'BreadcrumbList',
-  itemListElement: etapes.map(([nom, chemin], i) => ({ '@type': 'ListItem', position: i + 1, name: nom, item: absolu(base, chemin) })),
+  itemListElement: etapes.map(([nom, chemin], i) => ({ '@type': 'ListItem', position: i + 1, name: nom, item: urlLangue(base, chemin, langue) })),
 });
 
 /**

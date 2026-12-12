@@ -42,7 +42,7 @@ routesAnglais.get('/:page', (req, res, next) => {
     const titre = t(attribut(html, /<title>([^<]*)<\/title>/), 'en');
     const description = t(attribut(html, /<meta name="description" content="([^"]*)">/), 'en');
     const tete = blocTete({ base: BASE, titre, description, chemin: page, langue: 'en',
-      graphe: [filAriane(BASE, [['Home', 'en/'], [t(PAGES_INDEXEES[page], 'en'), `en/${page}`]])] });
+      graphe: [filAriane(BASE, [['Home', '/'], [t(PAGES_INDEXEES[page], 'en'), page]], 'en')] });
     html = html.replace(/<!-- seo:debut -->[\s\S]*?<!-- seo:fin -->/, `<!-- seo:debut -->\n  ${tete}\n  <!-- seo:fin -->`);
   }
   res.set('Cache-Control', 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400');
