@@ -6,6 +6,18 @@
   'use strict';
 
   const EN = {
+    /* ---------- Application installable (PWA) ---------- */
+    "Installer l'application": "Install the app",
+    "Application installée. Retrouvez allbusiness224 sur votre écran d’accueil.": "App installed. You will find allbusiness224 on your home screen.",
+    "Installer allbusiness224": "Install allbusiness224",
+    "Ouvrez cette page dans Safari.": "Open this page in Safari.",
+    "Touchez le bouton Partager": "Tap the Share button",
+    "Choisissez « Sur l’écran d’accueil ».": "Choose “Add to Home Screen”.",
+    "Touchez « Ajouter » : l’icône allbusiness224 apparaît avec vos applications.": "Tap “Add”: the allbusiness224 icon appears with your apps.",
+    "J’ai compris": "Got it",
+    "Compte": "Account",
+    "Connexion": "Sign in",
+    "Navigation de l’application": "App navigation",
     /* ---------- Navigation, en-tête, pied de page ---------- */
     "Aller au contenu": "Skip to content",
     "Navigation principale": "Main navigation",

@@ -22,4 +22,12 @@ for (const dossier of [PUBLIC, PAGES]) {
     if (t !== avant) { writeFileSync(url, t); n++; }
   }
 }
+// Service worker : la version change avec les fichiers du site, ce qui renouvelle le cache de l'application installée
+{
+  const h = createHash('sha256');
+  for (const d of ['css', 'js']) for (const f of readdirSync(new URL(`${d}/`, PUBLIC)).sort()) h.update(readFileSync(new URL(`${d}/${f}`, PUBLIC)));
+  h.update(readFileSync(new URL('hors-ligne.html', PUBLIC)));
+  const sw = new URL('sw.js', PUBLIC);
+  writeFileSync(sw, readFileSync(sw, 'utf8').replace(/const VERSION = '[^']*';/, `const VERSION = '${h.digest('hex').slice(0, 10)}';`));
+}
 console.log(`Pages préparées : ${n} fichier(s), adresse ${urlPublique || URL_SITE}`);

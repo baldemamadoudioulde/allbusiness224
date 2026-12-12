@@ -71,6 +71,17 @@ Deux rôles : **agent d'agence** et **administrateur**.
 - **SMS** : les SMS envoyés au client (réservation enregistrée, confirmation, annulation, code de réinitialisation) sont écrits dans la langue du site qu'il utilise. Cette langue est mémorisée sur son compte (`utilisateurs.langue`) et visible dans *Administration → Clients*, où l'équipe peut la changer à la demande du client et filtrer la liste par langue. Ainsi, les SMS envoyés depuis l'administration lui parviennent aussi dans sa langue. Les textes sont dans `server/lib/sms-textes.js`.
 - **Restent en français** : l'administration, les SMS envoyés à l'équipe, et les textes saisis dans l'administration (descriptions de véhicules ajoutés, motifs d'annulation). Les catégories, les agences et la flotte d'exemple sont traduites par le catalogue.
 
+## Application mobile et tablette
+
+Le site s'installe comme une application (PWA) sur téléphone, tablette et ordinateur. Le même code sert le site et l'application : une mise en ligne sur Vercel met les deux à jour.
+
+- **Android, Chrome, Edge** : bouton « Installer l'application » en bas de chaque page (et dans le menu de l'admin), ou menu du navigateur > « Installer l'application ».
+- **iPhone et iPad** : dans Safari, bouton Partager > « Sur l'écran d'accueil ». Le bouton « Installer l'application » affiche ces étapes.
+- Dans l'application installée : plein écran, barre d'onglets en bas sur téléphone et tablette en portrait (Accueil, Véhicules, Réservation, Contact, Compte), zones sûres de l'iPhone respectées, raccourcis sur l'icône (véhicules, suivi, compte, admin).
+- Hors connexion : les pages publiques déjà vues restent consultables et une page `hors-ligne.html` s'affiche sinon. Les API, l'admin, le compte, la réservation et les documents ne sont jamais mis en cache.
+- Fichiers : `public/manifest.webmanifest`, `public/sw.js` (version de cache injectée par `npm run build`), `public/hors-ligne.html`, icônes dans `public/assets/app/`.
+- Applications des stores (Google Play, App Store) : projet Capacitor dans `mobile/`, voir `mobile/README.md`.
+
 ## Performance
 
 - Polices Inter et Montserrat hébergées sur le site (`public/fonts/`, préchargées) : plus aucune requête vers un service tiers.

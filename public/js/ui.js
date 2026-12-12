@@ -44,6 +44,9 @@
     imprimer: '<path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/>',
     recherche: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    maison: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/>',
+    telecharger: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
+    partager: '<path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/>',
     graphique: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     outil: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
     sms: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/>',
@@ -344,11 +347,53 @@
             <li class="contact-ligne">${icone('lieu')}<span>${echapper(c.adresse || '')}</span></li>
             ${c.horaires ? `<li class="contact-ligne">${icone('horloge')}<span>${echapper(c.horaires)}</span></li>` : ''}</ul></div>
         </div>
-        <div class="pied-bas"><span>© ${new Date().getFullYear()} allbusiness224 — Tous droits réservés.</span><span>Prix en francs guinéens (GNF), toutes taxes comprises.</span></div>
+        <div class="pied-bas"><span>© ${new Date().getFullYear()} allbusiness224 — Tous droits réservés. <button type="button" class="btn-lien installer-app cache" data-installer>${icone('telecharger')} Installer l'application</button></span><span>Prix en francs guinéens (GNF), toutes taxes comprises.</span></div>
       </div></footer>
       ${c.whatsapp ? `<a class="whatsapp-flottant" href="${waLien(c.whatsapp, LANGUE === 'en' ? 'Hello allbusiness224, I would like to rent a vehicle.' : 'Bonjour allbusiness224, je souhaite louer un véhicule.')}" target="_blank" rel="noopener" aria-label="Écrire sur WhatsApp">${icone('whatsapp')}</a>` : ''}`;
     }
+    barreApplication(pageActive, s);
+    brancherInstallation();
     return s;
+  }
+
+  /* ---------- Application installée (PWA) : téléphone, tablette, ordinateur ---------- */
+  const MODE_APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let invitationInstall = null;
+  if (MODE_APP) document.documentElement.classList.add('mode-app');
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invitationInstall = e; montrerInstallation(); });
+  window.addEventListener('appinstalled', () => { invitationInstall = null; document.querySelectorAll('[data-installer]').forEach((b) => b.classList.add('cache')); notifier(t('Application installée. Retrouvez allbusiness224 sur votre écran d’accueil.'), 'succes'); });
+  const montrerInstallation = () => { if (!MODE_APP && (invitationInstall || IOS)) document.querySelectorAll('[data-installer]').forEach((b) => b.classList.remove('cache')); };
+  function brancherInstallation() {
+    montrerInstallation();
+    document.querySelectorAll('[data-installer]').forEach((b) => {
+      if (b.dataset.branche) return;
+      b.dataset.branche = '1';
+      b.addEventListener('click', async () => {
+        if (invitationInstall) { invitationInstall.prompt(); await invitationInstall.userChoice; invitationInstall = null; return; }
+        // iPhone et iPad : l'installation passe par le bouton Partager de Safari
+        modale(`<h2>${icone('telecharger')} ${t('Installer allbusiness224')}</h2>
+          <ol class="etapes-install"><li>${t('Ouvrez cette page dans Safari.')}</li><li>${t('Touchez le bouton Partager')} ${icone('partager')}</li>
+          <li>${t('Choisissez « Sur l’écran d’accueil ».')}</li><li>${t('Touchez « Ajouter » : l’icône allbusiness224 apparaît avec vos applications.')}</li></ol>
+          <div class="actions"><button type="button" class="btn btn-principal" data-fermer>${t('J’ai compris')}</button></div>`);
+      });
+    });
+  }
+  /** Barre d'onglets en bas de l'écran, comme une application, sur téléphone dans l'application installée. */
+  function barreApplication(pageActive, s) {
+    if (!MODE_APP || document.querySelector('.barre-app')) return;
+    const page = pageActive || location.pathname.split('/').pop() || 'index.html';
+    const compte = s ? (s.role === 'client' ? 'compte.html' : 'admin.html') : 'connexion.html';
+    const onglets = [['index.html', 'maison', t('Accueil')], ['vehicules.html', 'voiture', t('Véhicules')], ['suivi.html', 'calendrier', t('Réservation')],
+      ['contact.html', 'message', t('Contact')], [compte, 'utilisateur', s ? t('Compte') : t('Connexion')]];
+    const nav = document.createElement('nav');
+    nav.className = 'barre-app'; nav.setAttribute('aria-label', t('Navigation de l’application'));
+    nav.innerHTML = onglets.map(([h, ic, lib]) => `<a href="${h}" ${page === h || (h === 'index.html' && page === '') ? 'aria-current="page"' : ''}>${icone(ic)}<span>${lib}</span></a>`).join('');
+    document.body.append(nav);
+  }
+  // Service worker : cache des fichiers du site et page hors ligne
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}); });
   }
 
   window.UI = {
@@ -356,6 +401,6 @@
     illustration, visuelVehicule, caracteristiques, kmLib, transmission, carburantLib,
     STATUTS, PAIEMENTS, MODES, badgeStatut, badgePaiement,
     rechercheParDefaut, lireRecherche, urlRecherche, formulaireRecherche, optionsAgences, optionsHeures, nbJours, localIso,
-    notifier, afficherErreurs, effacerErreurs, occupe, modale, habiller, contact: () => contactCache || {},
+    notifier, afficherErreurs, effacerErreurs, occupe, modale, habiller, contact: () => contactCache || {}, MODE_APP, brancherInstallation,
   };
 })();

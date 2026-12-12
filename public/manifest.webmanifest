@@ -1,0 +1,28 @@
+{
+  "id": "/?app=allbusiness224",
+  "name": "allbusiness224 – Location de véhicules en Guinée",
+  "short_name": "allbusiness224",
+  "description": "Louez une voiture, un 4x4, un pick-up ou un minibus, avec ou sans chauffeur, à Conakry et dans toute la Guinée.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#0a2a44",
+  "background_color": "#ffffff",
+  "categories": ["travel", "business", "navigation"],
+  "icons": [
+    { "src": "/assets/app/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/app/icone-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/app/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nos véhicules", "short_name": "Véhicules", "url": "/vehicules.html?source=app", "icons": [{ "src": "/assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Gérer ma réservation", "short_name": "Réservation", "url": "/suivi.html?source=app", "icons": [{ "src": "/assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Mon compte", "short_name": "Compte", "url": "/compte.html?source=app", "icons": [{ "src": "/assets/app/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Administration", "short_name": "Admin", "url": "/admin.html?source=app", "icons": [{ "src": "/assets/app/icone-192.png", "sizes": "192x192" }] }
+  ]
+}

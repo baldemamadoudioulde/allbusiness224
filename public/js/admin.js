@@ -7,6 +7,7 @@
   const estAdmin = moi.role === 'admin';
   document.getElementById('moi').textContent = `${moi.prenom} ${moi.nom} · ${estAdmin ? 'Administrateur' : 'Agent'}`;
   document.getElementById('deconnexion').addEventListener('click', async (e) => { e.preventDefault(); await Store.deconnecter(); location.href = 'index.html'; });
+  UI.brancherInstallation();
   const ref = await Store.referentiel();
   const contenu = document.getElementById('contenu');
 

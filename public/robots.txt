@@ -8,6 +8,7 @@ Disallow: /connexion.html
 Disallow: /reserver.html
 Disallow: /reservation.html
 Disallow: /document.html
+Disallow: /hors-ligne.html
 Disallow: /en/compte.html
 Disallow: /en/connexion.html
 Disallow: /en/reserver.html
