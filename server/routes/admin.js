@@ -305,16 +305,25 @@ routesAdmin.put('/agences/:id', admin, async (req, res) => {
 
 /* ---------------- Clients et personnel ---------------- */
 routesAdmin.get('/clients', async (req, res) => {
-  const { q } = valider(z.object({ q: z.string().trim().max(80).optional() }), req.query);
+  const { q, langue } = valider(z.object({ q: z.string().trim().max(80).optional(), langue: z.enum(['fr', 'en']).optional() }), req.query);
   const params = [];
   let cond = `u.role = 'client'`;
-  if (q) { params.push(`%${q.replace(/[%_\\]/g, '\\$&')}%`); cond += ` AND (u.nom ILIKE $1 OR u.prenom ILIKE $1 OR u.telephone ILIKE $1 OR u.entreprise ILIKE $1 OR u.email ILIKE $1)`; }
-  const { rows } = await query(`SELECT u.id, u.prenom, u.nom, u.telephone, u.email, u.entreprise, u.actif, u.created_at AS "creeLe",
+  if (q) { params.push(`%${q.replace(/[%_\\]/g, '\\$&')}%`); cond += ` AND (u.nom ILIKE $${params.length} OR u.prenom ILIKE $${params.length} OR u.telephone ILIKE $${params.length} OR u.entreprise ILIKE $${params.length} OR u.email ILIKE $${params.length})`; }
+  if (langue) { params.push(langue); cond += ` AND u.langue = $${params.length}`; }
+  const { rows } = await query(`SELECT u.id, u.prenom, u.nom, u.telephone, u.email, u.entreprise, u.actif, u.langue, u.created_at AS "creeLe",
       count(r.id) FILTER (WHERE r.statut <> 'annulee')::int AS "nbLocations",
       coalesce(sum(r.montant_total + r.frais_supplementaires) FILTER (WHERE r.statut = 'terminee'), 0)::bigint AS "totalDepense",
       max(r.debut) AS "derniereLocation"
     FROM utilisateurs u LEFT JOIN reservations r ON r.client_id = u.id WHERE ${cond} GROUP BY u.id ORDER BY u.created_at DESC LIMIT 300`, params);
   res.json({ clients: rows });
+});
+
+/** Langue du client (site et SMS) : corrigeable par l'équipe, par exemple à la demande du client par téléphone. */
+routesAdmin.patch('/clients/:id/langue', async (req, res) => {
+  const { langue } = valider(z.object({ langue: z.enum(['fr', 'en']) }), req.body);
+  const { rowCount } = await query(`UPDATE utilisateurs SET langue = $2 WHERE id = $1 AND role = 'client'`, [Number(req.params.id) || 0, langue]);
+  if (!rowCount) throw new ErreurHttp(404, 'Client introuvable.');
+  res.json({ ok: true });
 });
 
 routesAdmin.get('/personnel', admin, async (_req, res) => {

@@ -151,6 +151,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .saisie, select.saisie, textarea.saisie { width: 100%; border: 1.5px solid var(--ligne); border-radius: var(--rayon-s); padding: .72rem .85rem; background: #fff; min-height: 50px; transition: border-color .15s, box-shadow .15s; }
 textarea.saisie { min-height: 110px; resize: vertical; }
 .saisie:focus { border-color: var(--bleu); outline: none; box-shadow: 0 0 0 4px rgba(1, 113, 177, .12); }
+.saisie.saisie-petite { min-height: 36px; padding: .35rem .5rem; font-size: .85rem; width: auto; }
 .saisie[aria-invalid="true"] { border-color: var(--rouge); }
 .erreur-champ { color: var(--rouge-fonce); font-size: .8rem; font-weight: 600; }
 .double { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }

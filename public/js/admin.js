@@ -257,20 +257,31 @@
 
   /* ---------- Clients ---------- */
   async function clients() {
-    contenu.innerHTML = entete('Clients') + `<div class="carte-admin"><input class="saisie mb-1" id="q" placeholder="Nom, téléphone, entreprise, e-mail"><div id="liste-clients"></div></div>`;
-    const charger = async (q) => {
-      const cs = await A.clients(q);
-      document.getElementById('liste-clients').innerHTML = cs.length ? `<div class="tableau-wrap"><table class="tableau"><thead><tr><th>Client</th><th>Contact</th><th>Entreprise</th><th class="num">Locations</th><th class="num">Total réglé</th><th>Dernière location</th><th></th></tr></thead><tbody>
+    contenu.innerHTML = entete('Clients') + `<div class="carte-admin"><div class="flex mb-1"><input class="saisie" id="q" placeholder="Nom, téléphone, entreprise, e-mail" style="flex:1;min-width:220px">
+      <select class="saisie" id="f-langue" aria-label="Langue" style="max-width:200px"><option value="">Toutes les langues</option><option value="fr">Français</option><option value="en">Anglais</option></select></div>
+      <p class="petit texte-gris mt-0">La langue est celle du site utilisé par le client ; ses SMS (confirmation, annulation…) sont envoyés dans cette langue. Vous pouvez la changer à sa demande.</p>
+      <div id="liste-clients"></div></div>`;
+    const q = document.getElementById('q'), fLangue = document.getElementById('f-langue');
+    const charger = async () => {
+      const cs = await A.clients(q.value, fLangue.value);
+      document.getElementById('liste-clients').innerHTML = cs.length ? `<div class="tableau-wrap"><table class="tableau"><thead><tr><th>Client</th><th>Contact</th><th>Entreprise</th><th>Langue</th><th class="num">Locations</th><th class="num">Total réglé</th><th>Dernière location</th><th></th></tr></thead><tbody>
         ${cs.map((c) => `<tr><td><b>${echapper(c.prenom)} ${echapper(c.nom)}</b><br><span class="petit texte-gris">depuis le ${dateSimple(c.creeLe)}</span></td><td>${echapper(c.telephone)}<br><span class="petit">${echapper(c.email || '')}</span></td><td>${echapper(c.entreprise || '—')}</td>
+          <td><select class="saisie saisie-petite" data-langue="${c.id}" aria-label="Langue de ${echapper(c.prenom)} ${echapper(c.nom)}"><option value="fr" ${c.langue === 'fr' ? 'selected' : ''}>Français</option><option value="en" ${c.langue === 'en' ? 'selected' : ''}>Anglais</option></select></td>
           <td class="num">${c.nbLocations}</td><td class="num">${gnf(c.totalDepense)}</td><td>${c.derniereLocation ? dateSimple(c.derniereLocation) : '—'}</td>
           <td>${estAdmin ? `<button class="btn btn-lien petit" data-actif="${c.id}" data-valeur="${!c.actif}">${c.actif ? 'Bloquer' : 'Débloquer'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : vide('Aucun client.');
     };
-    let m; document.getElementById('q').addEventListener('input', (e) => { clearTimeout(m); m = setTimeout(() => charger(e.target.value), 300); });
-    document.getElementById('liste-clients').addEventListener('click', async (e) => {
+    let m; q.addEventListener('input', () => { clearTimeout(m); m = setTimeout(charger, 300); });
+    fLangue.addEventListener('change', charger);
+    const liste = document.getElementById('liste-clients');
+    liste.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-actif]'); if (!b) return;
-      try { await A.majUtilisateur(b.dataset.actif, { actif: b.dataset.valeur === 'true' }); notifier('Compte mis à jour.', 'succes'); charger(document.getElementById('q').value); } catch (err) { notifier(err.message, 'erreur'); }
+      try { await A.majUtilisateur(b.dataset.actif, { actif: b.dataset.valeur === 'true' }); notifier('Compte mis à jour.', 'succes'); charger(); } catch (err) { notifier(err.message, 'erreur'); }
     });
-    await charger('');
+    liste.addEventListener('change', async (e) => {
+      const s = e.target.closest('[data-langue]'); if (!s) return;
+      try { await A.langueClient(s.dataset.langue, s.value); notifier(`Langue enregistrée : ${s.value === 'en' ? 'anglais' : 'français'}.`, 'succes'); } catch (err) { notifier(err.message, 'erreur'); charger(); }
+    });
+    await charger();
   }
 
   /* ---------- Demandes ---------- */

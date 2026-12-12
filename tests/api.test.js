@@ -269,3 +269,18 @@ test('SMS dans la langue du client (site anglais)', async () => {
   // Un client du site français reste en français
   assert.ok(smsEnvoyes.some((s) => s.message.startsWith('allbusiness224 : reservation') && s.message.includes('enregistree')));
 });
+
+test('administration : langue des clients', async () => {
+  const agent1 = await connecte('620000001');
+  const en = await agent1.get('/api/admin/clients?langue=en');
+  assert.equal(en.status, 200);
+  const emma = en.body.clients.find((c) => c.prenom === 'Emma');
+  assert.ok(emma, 'le client du site anglais est listé en anglais');
+  assert.ok(en.body.clients.every((c) => c.langue === 'en'));
+  assert.equal((await agent1.patch(`/api/admin/clients/${emma.id}/langue`, { langue: 'fr' })).status, 200);
+  assert.equal((await query('SELECT langue FROM utilisateurs WHERE id = $1', [emma.id])).rows[0].langue, 'fr');
+  assert.equal((await agent1.patch(`/api/admin/clients/${emma.id}/langue`, { langue: 'de' })).status, 400);
+  const { rows: [personnel] } = await query(`SELECT id FROM utilisateurs WHERE role = 'admin' LIMIT 1`);
+  assert.equal((await agent1.patch(`/api/admin/clients/${personnel.id}/langue`, { langue: 'en' })).status, 404);
+  assert.equal((await agent().patch(`/api/admin/clients/${emma.id}/langue`, { langue: 'en' })).status, 401);
+});
