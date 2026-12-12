@@ -40,6 +40,14 @@ Deux rôles : **agent d'agence** et **administrateur**.
 - **Flotte** : ajout et modification des véhicules, photo (Vercel Blob public), statut (disponible, en entretien, retiré), compteur, échéances. Un agent ne peut changer que l'état, le compteur et les échéances.
 - **Clients**, **demandes** (devis entreprise, contact) ; pour l'administrateur : **agences**, **personnel**, **paramètres** (coordonnées, numéros marchands Orange Money / MTN, coordonnées bancaires, tarifs des services, réglages SMS) et **journal des SMS**.
 
+## Factures et protocoles de partenariat
+
+- **Factures** (rubrique *Factures*) : pro forma (PF-AAAA-0001) et factures définitives (FA-AAAA-0001), numérotées sans trou par année. Lignes libres, remise, TVA (0 % par défaut, réglable), montant en lettres. Création directe ou préremplie depuis une réservation (boutons *Pro forma* / *Facture*) ou une demande.
+- Une pro forma acceptée (en ligne par le client, ou marquée par l'équipe) se **convertit** en facture définitive. Une facture émise ne se modifie pas : on l'annule avec un motif et on en établit une nouvelle. Règlements partiels enregistrés, statut *Payée* au solde.
+- **Protocoles** (rubrique *Partenariats*) : trois modèles (entreprise cliente, apporteur d'affaires, propriétaire de véhicules) génèrent un texte complet, modifiable librement avant envoi. Brouillon → envoyé → accepté / refusé / annulé.
+- **Envoi direct** : chaque document a un lien secret `/document.html?d=…` (non indexé) à partager par WhatsApp, SMS ou e-mail depuis l'administration. Le destinataire le lit sans compte, l'imprime ou l'enregistre en PDF, et **accepte ou refuse en ligne** (nom, date, heure et IP enregistrés, équipe prévenue par SMS).
+- Identité imprimée (raison sociale, représentant, RCCM, NIF), TVA, validité et échéance : *Paramètres*. Faire relire les modèles de protocole par un juriste avant le premier envoi.
+
 ## Référencement (SEO) et assistants IA
 
 - **Pages rendues par le serveur** : l'accueil, la liste des véhicules (et une page par catégorie, `vehicules.html?categorie=4x4`) et chaque fiche (`vehicule.html?id=…`) sont produites par `server/routes/pages.js` à partir des gabarits de `server/pages/`. Google, Bing et les robots des assistants IA, qui n'exécutent pas toujours le JavaScript, y lisent les vrais véhicules, prix et titres ; le script de la page prend ensuite le relais.

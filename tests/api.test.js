@@ -284,3 +284,103 @@ test('administration : langue des clients', async () => {
   assert.equal((await agent1.patch(`/api/admin/clients/${personnel.id}/langue`, { langue: 'en' })).status, 404);
   assert.equal((await agent().patch(`/api/admin/clients/${emma.id}/langue`, { langue: 'en' })).status, 401);
 });
+
+test('factures pro forma et définitives : numérotation, acceptation en ligne, paiements', async () => {
+  const admin = await connecte('620000001');
+  const lignes = [{ designation: 'Location Toyota Hilux, 30 jours', quantite: 30, unite: 'jour', prixUnitaire: 800000 }, { designation: 'Chauffeur', quantite: 30, unite: 'jour', prixUnitaire: 150000 }];
+  assert.equal((await admin.post('/api/admin/factures', { type: 'proforma', clientNom: 'X', lignes: [] })).status, 400);
+  const pf = await admin.post('/api/admin/factures', { type: 'proforma', clientNom: 'Mine X SA', clientEntreprise: 'Mine X', clientTelephone: '664000000', lignes, remise: 500000, objet: 'Mise à disposition Boké' });
+  assert.equal(pf.status, 201, JSON.stringify(pf.body));
+  const f = pf.body.facture;
+  assert.match(f.numero, /^PF-\d{4}-0001$/);
+  assert.equal(f.totalHt, 30 * 800000 + 30 * 150000 - 500000);
+  assert.equal(f.totalTtc, f.totalHt);   // TVA à 0 par défaut : prix TTC
+  assert.ok(f.dateEcheance, 'validité de la pro forma');
+
+  // Modification avec TVA
+  const maj = await admin.put(`/api/admin/factures/${f.id}`, { clientNom: 'Mine X SA', lignes, remise: 0, tvaPct: 18, notes: 'Note interne' });
+  assert.equal(maj.body.facture.montantTva, Math.round(28_500_000 * 0.18));
+
+  // Lien public : lisible sans compte, sans les notes internes
+  const pub = await agent().get(`/api/documents/${f.jeton}`);
+  assert.equal(pub.status, 200);
+  assert.equal(pub.body.genre, 'facture');
+  assert.equal(pub.body.document.numero, f.numero);
+  assert.equal(pub.body.document.notes, undefined);
+  assert.equal(pub.body.document.id, undefined);
+  assert.equal((await agent().get('/api/documents/jeton-inexistant-0000000000')).status, 404);
+  assert.equal((await agent().post(`/api/documents/${f.jeton}/reponse`, { decision: 'accepter', nom: 'Ibrahima Sow' })).status, 400, 'case « lu et approuvé » exigée');
+  assert.equal((await agent().post(`/api/documents/${f.jeton}/reponse`, { decision: 'accepter', nom: 'Ibrahima Sow', lu: true })).status, 200);
+  const acceptee = (await admin.get(`/api/admin/factures/${f.id}`)).body.facture;
+  assert.equal(acceptee.statut, 'acceptee');
+  assert.equal(acceptee.reponse.nom, 'Ibrahima Sow');
+  assert.ok(acceptee.consulteeAt);
+  assert.equal((await admin.put(`/api/admin/factures/${f.id}`, { clientNom: 'Y', lignes })).status, 400, 'pro forma acceptée figée');
+
+  // Conversion en facture définitive
+  const fa = await admin.post(`/api/admin/factures/${f.id}/convertir`, {});
+  assert.equal(fa.status, 201, JSON.stringify(fa.body));
+  assert.match(fa.body.facture.numero, /^FA-\d{4}-0001$/);
+  assert.equal(fa.body.facture.totalTtc, acceptee.totalTtc);
+  assert.equal(fa.body.facture.proformaNumero, f.numero);
+  assert.equal((await admin.post(`/api/admin/factures/${f.id}/convertir`, {})).status, 400, 'une seule conversion');
+  assert.equal((await admin.put(`/api/admin/factures/${fa.body.facture.id}`, { clientNom: 'Z', lignes })).status, 400, 'facture définitive non modifiable');
+
+  // Paiements partiels puis solde
+  const idFa = fa.body.facture.id, total = fa.body.facture.totalTtc;
+  assert.equal((await admin.post(`/api/admin/factures/${idFa}/paiement`, { montant: total + 1, mode: 'virement' })).status, 400);
+  assert.equal((await admin.post(`/api/admin/factures/${idFa}/paiement`, { montant: 10_000_000, mode: 'virement', reference: 'VIR-1' })).body.facture.statut, 'emise');
+  assert.equal((await admin.post(`/api/admin/factures/${idFa}/annuler`, { motif: 'Erreur' })).status, 400, 'facture payée en partie : pas d’annulation');
+  const solde = await admin.post(`/api/admin/factures/${idFa}/paiement`, { montant: total - 10_000_000, mode: 'orange_money' });
+  assert.equal(solde.body.facture.statut, 'payee');
+  assert.equal(solde.body.facture.paiements.length, 2);
+
+  // Facture directe, puis annulation ; le numéro suivant ne réutilise pas le précédent
+  const directe = await admin.post('/api/admin/factures', { type: 'facture', clientNom: 'Client comptoir', lignes: [{ designation: 'Location Yaris', quantite: 2, prixUnitaire: 350000 }] });
+  assert.match(directe.body.facture.numero, /^FA-\d{4}-0002$/);
+  assert.equal((await admin.post(`/api/admin/factures/${directe.body.facture.id}/annuler`, { motif: 'Doublon' })).body.facture.statut, 'annulee');
+  const liste = await admin.get('/api/admin/factures?type=facture');
+  assert.equal(liste.body.factures.length, 2);
+  assert.equal((await agent().get('/api/admin/factures')).status, 401);
+  const client = await connecte('620112233');
+  assert.equal((await client.get('/api/admin/factures')).status, 403);
+});
+
+test('protocoles de partenariat : modèle, envoi, acceptation en ligne', async () => {
+  const admin = await connecte('620000001');
+  const { body: reglages } = await admin.get('/api/admin/documents/reglages');
+  assert.deepEqual(Object.keys(reglages.modeles), ['entreprise', 'apporteur', 'proprietaire']);
+  const cree = await admin.post('/api/admin/protocoles', {
+    modele: 'apporteur', partenaireRaisonSociale: 'Hôtel Kaloum Palace', partenaireRepresentant: 'Aminata Touré', partenaireFonction: 'Directrice générale',
+    partenaireTelephone: '622000111', conditions: { commissionPct: 12, dureeMois: 24, dateEffet: '2027-01-01' },
+  });
+  assert.equal(cree.status, 201, JSON.stringify(cree.body));
+  const p = cree.body.protocole;
+  assert.match(p.numero, /^PP-\d{4}-001$/);
+  assert.equal(p.statut, 'brouillon');
+  assert.match(p.contenu, /commission de 12 %/);
+  assert.match(p.contenu, /24 mois/);
+  assert.match(p.contenu, /1 janvier 2027/);
+  assert.match(p.contenu, /Hôtel Kaloum Palace/);
+  // Brouillon invisible par le lien public
+  assert.equal((await agent().get(`/api/documents/${p.jeton}`)).status, 404);
+  // Texte modifié à la main, puis envoyé
+  const modifie = await admin.put(`/api/admin/protocoles/${p.id}`, { ...Object.fromEntries(Object.entries(p.partenaire).map(([k, v]) => [`partenaire${k[0].toUpperCase()}${k.slice(1)}`, v])), objet: p.objet, contenu: `${p.contenu}\n\nArticle 99 – Ajout\nClause ajoutée à la main.` });
+  assert.equal(modifie.status, 200, JSON.stringify(modifie.body));
+  const envoi = await admin.post(`/api/admin/protocoles/${p.id}/envoyer`, {});
+  assert.match(envoi.body.lien, /\/document\.html\?d=/);
+  const sms = await admin.post(`/api/admin/documents/protocole/${p.id}/sms`, {});
+  assert.equal(sms.status, 200);
+  assert.ok(smsEnvoyes.some((s) => s.message.includes(p.numero) && s.message.includes('/document.html?d=')));
+
+  const pub = await agent().get(`/api/documents/${p.jeton}`);
+  assert.equal(pub.body.genre, 'protocole');
+  assert.match(pub.body.document.contenu, /Clause ajoutée à la main/);
+  const ok = await agent().post(`/api/documents/${p.jeton}/reponse`, { decision: 'accepter', nom: 'Aminata Touré', fonction: 'Directrice générale', lu: true });
+  assert.equal(ok.status, 200);
+  const final = (await admin.get(`/api/admin/protocoles/${p.id}`)).body.protocole;
+  assert.equal(final.statut, 'accepte');
+  assert.equal(final.reponse.fonction, 'Directrice générale');
+  assert.equal((await agent().post(`/api/documents/${p.jeton}/reponse`, { decision: 'refuser', nom: 'Autre' })).status, 400, 'réponse unique');
+  assert.equal((await admin.put(`/api/admin/protocoles/${p.id}`, { partenaireRaisonSociale: 'X', partenaireRepresentant: 'Y', objet: 'Objet modifié', contenu: p.contenu })).status, 400);
+});

@@ -7,6 +7,7 @@ Disallow: /compte.html
 Disallow: /connexion.html
 Disallow: /reserver.html
 Disallow: /reservation.html
+Disallow: /document.html
 Disallow: /en/compte.html
 Disallow: /en/connexion.html
 Disallow: /en/reserver.html

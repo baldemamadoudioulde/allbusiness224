@@ -103,6 +103,28 @@
       enregistrerParametres: (d) => put('/admin/parametres', d),
       async sms() { return (await get('/admin/sms')).sms; },
       testSms: (telephone) => post('/admin/sms/test', { telephone }),
+      /* Factures pro forma et définitives */
+      factures: (type, q) => get('/admin/factures' + qs({ type, q })),
+      facture: (id) => get('/admin/factures/' + enc(id)),
+      reglagesDocuments: () => get('/admin/documents/reglages'),
+      creerFacture: (d) => post('/admin/factures', d),
+      majFacture: (id, d) => put('/admin/factures/' + enc(id), d),
+      statutFacture: (id, statut) => post('/admin/factures/' + enc(id) + '/statut', { statut }),
+      convertirFacture: (id) => post('/admin/factures/' + enc(id) + '/convertir'),
+      paiementFacture: (id, d) => post('/admin/factures/' + enc(id) + '/paiement', d),
+      annulerFacture: (id, motif) => post('/admin/factures/' + enc(id) + '/annuler', { motif }),
+      /* Protocoles de partenariat */
+      async protocoles() { return (await get('/admin/protocoles')).protocoles; },
+      protocole: (id) => get('/admin/protocoles/' + enc(id)),
+      creerProtocole: (d) => post('/admin/protocoles', d),
+      majProtocole: (id, d) => put('/admin/protocoles/' + enc(id), d),
+      envoyerProtocole: (id) => post('/admin/protocoles/' + enc(id) + '/envoyer'),
+      statutProtocole: (id, statut) => post('/admin/protocoles/' + enc(id) + '/statut', { statut }),
+      smsDocument: (genre, id, telephone) => post('/admin/documents/' + enc(genre) + '/' + enc(id) + '/sms', { telephone: telephone || null }),
     },
+
+    /* ---- Documents partagés par lien (factures, protocoles) ---- */
+    document: (jeton) => get('/documents/' + enc(jeton)),
+    repondreDocument: (jeton, d) => post('/documents/' + enc(jeton) + '/reponse', d),
   };
 })();

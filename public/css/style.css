@@ -576,3 +576,89 @@ textarea.saisie { min-height: 110px; resize: vertical; }
 .pied address { font-style: normal; }
 /* Contenu rendu par le serveur pour les moteurs de recherche, remplacé par le script de la page */
 .liste-serveur { display: grid; gap: 1rem; }
+
+/* ---------- Documents : factures et protocoles (admin et page partagée) ---------- */
+.panneau-lateral.large { width: min(900px, 100%); }
+.lignes-facture { display: grid; gap: .4rem; }
+.ligne-facture { display: grid; grid-template-columns: minmax(0, 1fr) 70px 80px 130px 110px 32px; gap: .4rem; align-items: center; }
+.ligne-facture .saisie { padding: .5rem .6rem; }
+.ligne-facture.entete-lignes { font-size: .78rem; font-weight: 600; color: var(--gris); text-transform: uppercase; letter-spacing: .03em; }
+.ligne-facture .montant-ligne { font-weight: 600; font-size: .9rem; }
+.btn-icone { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--ligne); border-radius: 8px; background: #fff; color: var(--gris); cursor: pointer; }
+.btn-icone:hover { color: var(--rouge); border-color: var(--rouge); }
+.btn-icone svg { width: 16px; height: 16px; }
+@media (max-width: 700px) {
+  .ligne-facture { grid-template-columns: 1fr 1fr 32px; }
+  .ligne-facture [data-k="designation"] { grid-column: 1 / -1; }
+  .ligne-facture.entete-lignes { display: none; }
+}
+.partage-lien { display: flex; gap: .5rem; }
+.partage-lien .saisie { flex: 1; font-size: .85rem; }
+.btn-whatsapp { background: #1fa855; color: #fff; border-color: #1fa855; }
+.btn-whatsapp:hover { background: #178a45; color: #fff; }
+.texte-protocole { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; line-height: 1.5; }
+
+.page-document { padding: 1.5rem 0 3rem; }
+.barre-document { display: flex; justify-content: flex-end; gap: .6rem; max-width: 860px; margin: 0 auto 1rem; }
+.feuille { position: relative; max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid var(--ligne); border-radius: 6px; box-shadow: var(--ombre); padding: 48px 52px; color: var(--encre); font-size: .93rem; overflow: hidden; }
+.doc-entete { display: flex; justify-content: space-between; gap: 2rem; padding-bottom: 1.4rem; border-bottom: 3px solid var(--marine); margin-bottom: 1.6rem; }
+.doc-emetteur { display: flex; gap: .9rem; align-items: flex-start; }
+.doc-emetteur div { display: grid; gap: .1rem; font-size: .82rem; color: var(--gris); }
+.doc-raison { font-family: Montserrat, Inter, sans-serif; font-size: 1.15rem; color: var(--marine); letter-spacing: .02em; }
+.doc-titre { text-align: right; min-width: 220px; }
+.doc-titre h1 { font-size: 1.35rem; text-transform: uppercase; letter-spacing: .04em; color: var(--marine); margin: 0 0 .6rem; }
+.doc-titre div { display: flex; justify-content: flex-end; gap: .6rem; font-size: .85rem; }
+.doc-titre div span { color: var(--gris); }
+.doc-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+.doc-parties > div { background: var(--fond); border-radius: 8px; padding: .9rem 1.1rem; display: grid; gap: .15rem; align-content: start; }
+.doc-parties h2, .doc-bloc h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--or-fonce); margin: 0 0 .35rem; }
+.doc-parties p { margin: 0; }
+.doc-lignes { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+.doc-lignes th { background: var(--marine); color: #fff; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; padding: .55rem .7rem; text-align: left; }
+.doc-lignes td { padding: .6rem .7rem; border-bottom: 1px solid var(--ligne); vertical-align: top; }
+.doc-lignes .num, .doc-totaux .num { text-align: right; white-space: nowrap; }
+.doc-totaux { display: flex; justify-content: flex-end; }
+.doc-totaux table { min-width: 300px; border-collapse: collapse; }
+.doc-totaux td { padding: .4rem .7rem; }
+.doc-total td { font-weight: 700; font-size: 1.05rem; border-top: 2px solid var(--marine); color: var(--marine); }
+.doc-lettres { margin: 1.2rem 0; font-size: .88rem; }
+.doc-bloc { margin: 1rem 0; font-size: .87rem; }
+.doc-bloc ul { margin: 0; padding-left: 1.1rem; }
+.doc-bloc p { margin: 0; }
+.doc-mention { font-size: .8rem; color: var(--gris); font-style: italic; }
+.doc-acceptation { display: flex; gap: .4rem; align-items: center; color: var(--vert); font-size: .85rem; font-style: normal; margin-top: .6rem; }
+.doc-acceptation svg { width: 16px; height: 16px; flex-shrink: 0; }
+.doc-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2.2rem; }
+.doc-signatures.un { grid-template-columns: 1fr; justify-items: end; }
+.doc-signatures > div { display: grid; gap: .15rem; min-width: 240px; min-height: 130px; align-content: start; border-top: 1px solid var(--ligne); padding-top: .7rem; }
+.doc-signatures span { font-size: .8rem; color: var(--gris); }
+.doc-signatures small { color: var(--gris); }
+.doc-objet { font-size: 1.05rem; text-align: center; margin: 0 0 1.4rem; color: var(--marine); }
+.doc-texte { line-height: 1.6; text-align: justify; }
+.doc-texte h3 { font-size: .98rem; margin: 1.3rem 0 .4rem; color: var(--marine); }
+.doc-texte p { margin: 0 0 .6rem; }
+.doc-texte ul { margin: 0 0 .7rem; padding-left: 1.3rem; }
+.doc-fait { margin-top: 1.8rem; }
+.doc-tampon { position: absolute; bottom: 90px; left: 48px; transform: rotate(-14deg); border: 3px solid currentColor; border-radius: 8px; padding: .25rem 1rem; font-weight: 800; font-size: 1.5rem; text-transform: uppercase; letter-spacing: .08em; opacity: .55; pointer-events: none; color: var(--gris); }
+.tampon-payee, .tampon-acceptee, .tampon-accepte, .tampon-convertie { color: var(--vert); }
+.tampon-annulee, .tampon-annule, .tampon-refusee, .tampon-refuse { color: var(--rouge); }
+.carte-reponse { max-width: 860px; margin: 1.5rem auto 0; background: #fff; border: 1px solid var(--ligne); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 1.5rem; }
+#reponse-document > .encadre { max-width: 860px; margin: 1.5rem auto 0; }
+@media (max-width: 700px) {
+  .feuille { padding: 24px 18px; }
+  .doc-entete, .doc-parties, .doc-signatures { display: grid; grid-template-columns: 1fr; }
+  .doc-titre { text-align: left; } .doc-titre div { justify-content: flex-start; }
+  .doc-lignes { font-size: .82rem; }
+}
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff; }
+  .non-imprime, .lien-evitement, #entete, .pied, .notification, .bandeau-langue, .whatsapp-flottant { display: none !important; }
+  .page-document { padding: 0; background: #fff; }
+  .page-document .conteneur { max-width: none; padding: 0; }
+  .feuille { max-width: none; border: 0; box-shadow: none; padding: 0; font-size: 10.5pt; }
+  .doc-lignes th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .doc-parties > div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .doc-texte h3 { break-after: avoid; }
+  .doc-signatures { break-inside: avoid; }
+}

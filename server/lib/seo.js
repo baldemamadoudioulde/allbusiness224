@@ -7,6 +7,8 @@ import { traduireObjet, t } from './traduction.js';
 export const URL_SITE = 'https://allbusiness224.vercel.app';
 
 export const NOM = 'allbusiness224';
+/** Adresse publique du site en production (liens envoyés par SMS, sitemap…). */
+export const basePublique = () => (process.env.URL_PUBLIQUE || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : URL_SITE)).replace(/\/$/, '');
 export const CONTACT_DEFAUT = {
   adresse: 'Lambanyi, Conakry, Guinée',
   telephone: '+224 622 08 73 73',

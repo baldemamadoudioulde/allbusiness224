@@ -377,6 +377,8 @@ routesAdmin.put('/parametres', admin, async (req, res) => {
   for (const [k, v] of Object.entries(valeurs)) {
     if (k.startsWith('tarif.') && k !== 'tarif.interieur_chauffeur' && v !== '' && !/^\d{1,10}$/.test(v)) throw new ErreurHttp(400, 'Les tarifs sont des montants entiers en GNF.', { [k]: 'Nombre attendu.' });
     if (k.startsWith('devises.') && v !== '' && !/^\d{1,7}(\.\d{1,4})?$/.test(v)) throw new ErreurHttp(400, 'Taux de change invalide.', { [k]: 'Nombre de GNF attendu, ex. 10000.' });
+    if (k === 'facture.tva_pct' && !/^\d{1,2}(\.\d{1,2})?$/.test(v)) throw new ErreurHttp(400, 'Taux de TVA invalide.', { [k]: 'Pourcentage attendu, ex. 18.' });
+    if (['facture.validite_jours', 'facture.echeance_jours'].includes(k) && !/^\d{1,3}$/.test(v)) throw new ErreurHttp(400, 'Nombre de jours invalide.', { [k]: 'Nombre de jours attendu.' });
     if (k === 'sms.mode' && !['production', 'test', 'desactive'].includes(v)) throw new ErreurHttp(400, 'Mode SMS invalide.');
   }
   await enregistrerParametres(valeurs, req.utilisateur.id);

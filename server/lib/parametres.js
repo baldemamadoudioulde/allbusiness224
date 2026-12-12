@@ -31,6 +31,17 @@ const CLES = {
   // Le paiement se fait toujours en GNF ; le franc CFA (XOF) se déduit de l'euro (parité fixe).
   'devises.eur': () => '10000',
   'devises.usd': () => '8650',
+  // Identité de l'entreprise sur les factures et les protocoles de partenariat
+  'entreprise.raison_sociale': () => 'ALLBUSINESS224',
+  'entreprise.representant': () => 'Mamadou Aliou Diallo',
+  'entreprise.fonction': () => 'Directeur du Service',
+  'entreprise.rccm': () => '',
+  'entreprise.nif': () => '',
+  // Factures : TVA appliquée (0 = prix toutes taxes comprises), validité des pro forma et conditions de paiement
+  'facture.tva_pct': () => '0',
+  'facture.validite_jours': () => '30',
+  'facture.echeance_jours': () => '15',
+  'facture.conditions': () => 'Paiement en francs guinéens (GNF) au comptoir, par Orange Money, MTN Mobile Money ou virement bancaire.',
   'sms.mode': () => config.sms.mode,
   'sms.numero_test': () => config.sms.numeroTest || '',
   'sms.expediteur': () => config.sms.expediteur || '',
@@ -70,6 +81,18 @@ export async function tauxDevises() {
   const p = await parametres();
   const eur = Number(p['devises.eur']) || 0, usd = Number(p['devises.usd']) || 0;
   return { EUR: eur, USD: usd, XOF: eur ? Math.round((eur / 655.957) * 1000) / 1000 : 0 };
+}
+
+/** Identité de l'entreprise imprimée sur les documents commerciaux. */
+export async function infosEntreprise() {
+  const p = await parametres();
+  return {
+    raisonSociale: p['entreprise.raison_sociale'], representant: p['entreprise.representant'], fonction: p['entreprise.fonction'],
+    rccm: p['entreprise.rccm'], nif: p['entreprise.nif'], adresse: p['contact.adresse'], telephone: p['contact.telephone'],
+    email: p['contact.email'], banque: p['paiement.banque'], orangeMoney: p['paiement.orange_money'], mtnMomo: p['paiement.mtn_momo'],
+    tvaPct: Number(p['facture.tva_pct']) || 0, validiteJours: Number(p['facture.validite_jours']) || 30,
+    echeanceJours: Number(p['facture.echeance_jours']) || 0, conditions: p['facture.conditions'],
+  };
 }
 
 export async function contactPublic() {

@@ -8,6 +8,7 @@ import { routesAuth } from './routes/auth.js';
 import { routesPubliques } from './routes/public.js';
 import { routesReservations } from './routes/reservations.js';
 import { routesAdmin } from './routes/admin.js';
+import { routesDocumentsAdmin, routesDocumentsPublics } from './routes/documents.js';
 import { routesPages } from './routes/pages.js';
 import { routesAnglais } from './routes/anglais.js';
 
@@ -30,7 +31,9 @@ export function creerApp() {
   api.get('/sante', (_req, res) => res.json({ ok: true }));
   api.use('/auth', routesAuth);
   api.use('/reservations', routesReservations);
+  api.use('/admin', routesDocumentsAdmin);   // factures et protocoles de partenariat
   api.use('/admin', routesAdmin);
+  api.use('/documents', routesDocumentsPublics);   // lien envoyé au client ou au partenaire
   api.use('/', routesPubliques);
   api.use((_req, _res) => { throw new ErreurHttp(404, 'Adresse inconnue.'); });
   app.use('/api', api);

@@ -13,6 +13,7 @@
   const RUBRIQUES = [
     ['tableau', 'Tableau de bord', 'tableau'], ['reservations', 'Réservations', 'liste'], ['planning', 'Planning', 'calendrier'],
     ['flotte', 'Flotte', 'voiture'], ['clients', 'Clients', 'groupe'], ['demandes', 'Demandes', 'message'],
+    ['factures', 'Factures', 'argent'], ['protocoles', 'Partenariats', 'entreprise'],
     ...(estAdmin ? [['agences', 'Agences', 'lieu'], ['personnel', 'Personnel', 'utilisateur'], ['parametres', 'Paramètres', 'reglages'], ['sms', 'Journal des SMS', 'sms']] : []),
   ];
   const menu = document.getElementById('menu');
@@ -25,6 +26,7 @@
   function ouvrirPanneau(titre, html) {
     document.getElementById('panneau-titre').textContent = titre;
     document.getElementById('panneau-corps').innerHTML = html;
+    panneau.classList.remove('large');
     panneau.classList.add('ouvert'); voile.classList.add('visible');
     return document.getElementById('panneau-corps');
   }
@@ -132,6 +134,17 @@
       const motif = prompt('Motif de l’annulation (envoyé au client par SMS) :');
       if (motif) executer(() => A.annuler(id, motif), 'Réservation annulée.')(b);
     });
+    const preRemplir = () => ({
+      client: { nom: `${r.client.prenom} ${r.client.nom}`, entreprise: r.client.entreprise || '', telephone: r.client.telephone, email: r.client.email || '' },
+      reservationId: r.id,
+      objet: `Location ${r.vehicule.marque} ${r.vehicule.modele} du ${dateSimple(r.debut)} au ${dateSimple(r.fin)} (réservation ${r.reference})`,
+      lignes: [...r.detailPrix.map((l) => ({ designation: l.libelle, quantite: 1, unite: '', prixUnitaire: l.montant })),
+        ...(r.fraisSupplementaires ? [{ designation: 'Frais constatés au retour', quantite: 1, unite: '', prixUnitaire: r.fraisSupplementaires }] : [])],
+    });
+    if (r.statut !== 'annulee') {
+      bouton(`${icone('liste')} Pro forma`, 'btn-contour', () => formulaireFacture('proforma', preRemplir()));
+      bouton(`${icone('liste')} Facture`, 'btn-contour', () => formulaireFacture('facture', preRemplir()));
+    }
     corps.querySelector('#f-note').addEventListener('submit', async (e) => { e.preventDefault(); try { await A.note(id, e.target.note.value); notifier('Note enregistrée.', 'succes'); } catch (err) { notifier(err.message, 'erreur'); } });
 
     function formulaireReleve(type, kmMin) {
@@ -292,7 +305,20 @@
       <div class="flex entre"><div><span class="badge ${d.type === 'entreprise' ? 'or' : 'bleu'}">${d.type === 'entreprise' ? 'Devis entreprise' : 'Contact'}</span> <b>${echapper(d.nom)}</b>${d.entreprise ? ` · ${echapper(d.entreprise)}` : ''}</div><span class="petit texte-gris">${dateHeure(d.created_at)}</span></div>
       <p class="mt-1 mb-1"><a href="${UI.telLien(d.telephone)}">${echapper(d.telephone)}</a>${d.email ? ` · <a href="mailto:${echapper(d.email)}">${echapper(d.email)}</a>` : ''}${d.besoin ? ` · ${echapper(d.besoin)}` : ''}${d.vehicules ? ` · ${d.vehicules} véhicule(s)` : ''}${d.duree ? ` · ${echapper(d.duree)}` : ''}</p>
       <p style="white-space:pre-wrap">${echapper(d.message)}</p>
-      <button class="btn btn-contour btn-petit" data-demande="${d.id}" data-traitee="${!d.traitee}">${d.traitee ? 'Rouvrir' : `${icone('check')} Marquer comme traitée`}</button></div>`).join('') : vide('Aucune demande.'));
+      <div class="flex"><button class="btn btn-contour btn-petit" data-demande="${d.id}" data-traitee="${!d.traitee}">${d.traitee ? 'Rouvrir' : `${icone('check')} Marquer comme traitée`}</button>
+      <button class="btn btn-contour btn-petit" data-pf-demande="${d.id}">${icone('liste')} Pro forma</button>
+      ${d.type === 'entreprise' ? `<button class="btn btn-contour btn-petit" data-pp-demande="${d.id}">${icone('entreprise')} Protocole de partenariat</button>` : ''}</div></div>`).join('') : vide('Aucune demande.'));
+    const parId = (id) => ds.find((d) => String(d.id) === String(id));
+    contenu.querySelectorAll('[data-pf-demande]').forEach((b) => b.addEventListener('click', () => {
+      const d = parId(b.dataset.pfDemande);
+      formulaireFacture('proforma', { client: { nom: d.entreprise || d.nom, entreprise: d.entreprise ? `À l’attention de ${d.nom}` : '', telephone: d.telephone, email: d.email || '' },
+        demandeId: d.id, objet: [d.besoin, d.vehicules ? `${d.vehicules} véhicule(s)` : '', d.duree].filter(Boolean).join(' · ') || null,
+        lignes: [{ designation: d.besoin ? `Location – ${d.besoin}` : 'Location de véhicule', quantite: 1, unite: 'jour', prixUnitaire: 0 }] });
+    }));
+    contenu.querySelectorAll('[data-pp-demande]').forEach((b) => b.addEventListener('click', () => {
+      const d = parId(b.dataset.ppDemande);
+      formulaireProtocole({ modele: 'entreprise', demandeId: d.id, partenaire: { raisonSociale: d.entreprise || '', representant: d.nom, telephone: d.telephone, email: d.email || '' } });
+    }));
     contenu.querySelectorAll('[data-demande]').forEach((b) => b.addEventListener('click', async () => { await A.traiterDemande(b.dataset.demande, b.dataset.traitee === 'true'); demandes(); }));
   }
 
@@ -358,6 +384,14 @@
       <div class="carte-admin"><h2>Devises (affichage indicatif)</h2><div class="double">
         ${champ('devises.eur', 'GNF pour 1 euro (€)', 'Le franc CFA (XOF) en est déduit', 'number')}${champ('devises.usd', 'GNF pour 1 dollar ($)', '', 'number')}</div>
         <p class="petit texte-gris mb-0">Les visiteurs étrangers peuvent afficher l’équivalent des prix dans leur devise ; la location se paie toujours en GNF. Mettez ces taux à jour régulièrement.</p></div>
+      <div class="carte-admin"><h2>Identité de l’entreprise (factures et protocoles)</h2><div class="double">
+        ${champ('entreprise.raison_sociale', 'Raison sociale')}${champ('entreprise.representant', 'Représentant légal', 'Signataire des protocoles')}
+        ${champ('entreprise.fonction', 'Fonction du représentant')}${champ('entreprise.rccm', 'RCCM', 'Imprimé sur les factures et protocoles')}
+        ${champ('entreprise.nif', 'NIF')}</div>
+        <p class="petit texte-gris">L’adresse, le téléphone, l’e-mail et les coordonnées de paiement repris sur les documents sont ceux des cartes ci-dessus.</p>
+        <h3>Factures</h3><div class="triple">
+        ${champ('facture.tva_pct', 'TVA (%)', '0 si vos prix sont nets de TVA ; 18 pour la TVA guinéenne', 'number')}${champ('facture.validite_jours', 'Validité des pro forma (jours)', '', 'number')}${champ('facture.echeance_jours', 'Échéance des factures (jours)', '', 'number')}</div>
+        <div class="champ"><label>Conditions de paiement par défaut</label><textarea class="saisie" name="facture.conditions" rows="2">${echapper(p['facture.conditions'])}</textarea></div></div>
       <div class="carte-admin"><h2>SMS (Nimba SMS)</h2><div class="double">
         <div class="champ"><label>Mode</label><select class="saisie" name="sms.mode">${[['production', 'Envoi réel'], ['test', 'Test (tout vers le numéro de test)'], ['desactive', 'Désactivé']].map(([k, l]) => `<option value="${k}" ${p['sms.mode'] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         ${champ('sms.numero_test', 'Numéro de test')}${champ('sms.expediteur', 'Nom d’expéditeur')}${champ('sms.service_id', 'Service ID')}${champ('sms.secret', 'Secret', 'Laisser tel quel pour ne pas le changer', 'password')}
@@ -366,7 +400,7 @@
       <button class="btn btn-principal btn-large" type="submit">Enregistrer les paramètres</button></form>`;
     const f = document.getElementById('f-param');
     f.addEventListener('submit', (e) => { e.preventDefault(); occupe(e.submitter, async () => {
-      try { await A.enregistrerParametres(Object.fromEntries(new FormData(f))); notifier('Paramètres enregistrés.', 'succes'); } catch (err) { afficherErreurs(f, err); }
+      try { await A.enregistrerParametres(Object.fromEntries(new FormData(f))); reglagesDocs = null; notifier('Paramètres enregistrés.', 'succes'); } catch (err) { afficherErreurs(f, err); }
     }); });
     document.getElementById('essai').addEventListener('click', (e) => occupe(e.currentTarget, async () => {
       try { const r = await A.testSms(document.getElementById('tel-test').value); notifier(r.statut === 'envoye' ? `SMS envoyé à ${r.telephone}.` : `Non envoyé : ${r.erreur || r.statut}`, r.statut === 'envoye' ? 'succes' : 'erreur'); } catch (err) { notifier(err.message, 'erreur'); }
@@ -378,8 +412,346 @@
     contenu.innerHTML = entete('Journal des SMS') + `<div class="carte-admin tableau-wrap">${ls.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Destinataire</th><th>Motif</th><th>Message</th><th>État</th></tr></thead><tbody>${ls.map((s) => `<tr><td class="petit">${dateHeure(s.created_at)}</td><td>${echapper(s.telephone)}</td><td>${echapper(s.motif)}</td><td class="petit">${echapper(s.message)}</td><td><span class="badge ${{ envoye: 'vert', echec: 'rouge', simule: 'gris' }[s.statut]}">${s.statut}</span>${s.erreur ? `<br><span class="petit texte-gris">${echapper(s.erreur)}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : vide('Aucun SMS.')}</div>`;
   }
 
+  /* ---------- Documents : partage commun (factures et protocoles) ---------- */
+  let reglagesDocs = null;   // identité de l'entreprise, TVA, modèles : rechargés après un changement de paramètres
+  const reglages = async () => (reglagesDocs ??= await A.reglagesDocuments());
+  const lienDoc = (jeton) => `${location.origin}/document.html?d=${encodeURIComponent(jeton)}`;
+  const MODES_REGLEMENT = { especes: 'Espèces', orange_money: 'Orange Money', mtn_momo: 'MTN MoMo', virement: 'Virement bancaire', carte: 'Carte bancaire', cheque: 'Chèque' };
+  /** Bloc « Envoyer au destinataire » : lien, WhatsApp, SMS, e-mail. */
+  function blocPartage(corps, { genre, id, jeton, telephone, email, sujet, message, apresSms }) {
+    const lien = lienDoc(jeton), texte = `${message}\n${lien}`;
+    const zone = corps.querySelector('[data-partage]');
+    zone.innerHTML = `<h3>${icone('message')} Envoyer au destinataire</h3>
+      <div class="partage-lien"><input class="saisie" readonly value="${echapper(lien)}" aria-label="Lien du document"><button type="button" class="btn btn-contour btn-petit" data-copier>Copier le lien</button></div>
+      <div class="flex mt-1">
+        <a class="btn btn-petit btn-whatsapp" href="${telephone ? UI.waLien(telephone, texte) : 'https://wa.me/?text=' + encodeURIComponent(texte)}" target="_blank" rel="noopener">${icone('whatsapp')} WhatsApp</a>
+        <button type="button" class="btn btn-petit btn-contour" data-sms>${icone('sms')} SMS</button>
+        <a class="btn btn-petit btn-contour" href="mailto:${echapper(email || '')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(`Bonjour,\n\n${message}\n${lien}\n\nCordialement,\nallbusiness224`)}">${icone('mail')} E-mail</a>
+        <a class="btn btn-petit btn-contour" href="${echapper(lien)}" target="_blank" rel="noopener">${icone('imprimer')} Aperçu / PDF</a>
+      </div>`;
+    zone.querySelector('[data-copier]').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(lien); } catch (e) { zone.querySelector('input').select(); document.execCommand('copy'); }
+      notifier('Lien copié.', 'succes');
+    });
+    zone.querySelector('[data-sms]').addEventListener('click', (e) => {
+      const tel = prompt('Numéro du destinataire :', telephone || '');
+      if (!tel) return;
+      occupe(e.currentTarget, async () => {
+        try {
+          const r = await A.smsDocument(genre, id, tel);
+          notifier(r.statut === 'envoye' ? 'SMS envoyé.' : r.statut === 'simule' ? 'SMS enregistré (envoi désactivé ou en test).' : `SMS non envoyé : ${r.erreur || r.statut}`, r.statut === 'echec' ? 'erreur' : 'succes');
+          if (apresSms) apresSms();
+        } catch (err) { notifier(err.message, 'erreur'); }
+      });
+    });
+  }
+
+  /* ---------- Factures pro forma et définitives ---------- */
+  const STATUTS_FACTURE = {
+    emise: ['En attente', 'or'], acceptee: ['Acceptée', 'vert'], refusee: ['Refusée', 'rouge'], convertie: ['Facturée', 'bleu'],
+    payee: ['Payée', 'vert'], annulee: ['Annulée', 'gris'],
+  };
+  const badgeFacture = (f) => {
+    const [lib, cls] = f.type === 'facture' && f.statut === 'emise' ? [f.montantPaye ? 'Payée en partie' : 'À payer', 'or'] : STATUTS_FACTURE[f.statut];
+    return `<span class="badge ${cls}">${lib}</span>`;
+  };
+  const libType = (t) => (t === 'proforma' ? 'Pro forma' : 'Facture');
+  let filtreFactures = { type: '', q: '' };
+
+  async function factures() {
+    contenu.innerHTML = entete('Factures', `<button class="btn btn-contour btn-petit" data-nouvelle="proforma">${icone('plus')} Pro forma</button><button class="btn btn-principal btn-petit" data-nouvelle="facture">${icone('plus')} Facture</button>`) + `
+      <div class="kpis" id="kpis-factures"></div>
+      <div class="carte-admin"><div class="flex mb-1">
+        <select class="saisie" id="f-type" style="width:auto"><option value="">Pro forma et factures</option><option value="proforma">Pro forma</option><option value="facture">Factures définitives</option></select>
+        <input class="saisie" id="f-q-fac" placeholder="Numéro, client, objet" style="flex:1;min-width:220px" value="${echapper(filtreFactures.q)}"></div>
+        <div id="liste-factures"><div class="chargement"></div></div></div>`;
+    contenu.querySelector('#f-type').value = filtreFactures.type;
+    contenu.querySelectorAll('[data-nouvelle]').forEach((b) => b.addEventListener('click', () => formulaireFacture(b.dataset.nouvelle)));
+    const charger = async () => {
+      const { factures: fs, indicateurs: k } = await A.factures(filtreFactures.type, filtreFactures.q);
+      document.getElementById('kpis-factures').innerHTML = `
+        <div class="kpi ${Number(k.proformas_en_attente) ? 'alerte' : ''}"><span>Pro forma en attente de réponse</span><b>${nombre(Number(k.proformas_en_attente))}</b></div>
+        <div class="kpi"><span>Reste à encaisser</span><b style="font-size:1.25rem">${gnf(Number(k.reste_a_encaisser))}</b></div>
+        <div class="kpi"><span>Encaissé ce mois</span><b style="font-size:1.25rem">${gnf(Number(k.encaisse_mois))}</b></div>`;
+      document.getElementById('liste-factures').innerHTML = fs.length ? `<div class="tableau-wrap"><table class="tableau"><thead><tr><th>Numéro</th><th>Client</th><th>Objet</th><th>Date</th><th class="num">Montant TTC</th><th>État</th></tr></thead><tbody>${fs.map((f) => `
+        <tr class="cliquable" data-facture="${f.id}"><td><b>${echapper(f.numero)}</b><br><span class="badge ${f.type === 'proforma' ? 'bleu' : 'or'}">${libType(f.type)}</span></td>
+        <td>${echapper(f.client.nom)}${f.client.entreprise && f.client.entreprise !== f.client.nom ? `<br><span class="petit texte-gris">${echapper(f.client.entreprise)}</span>` : ''}</td>
+        <td class="petit">${echapper(f.objet || f.lignes[0]?.designation || '')}</td>
+        <td>${dateSimple(f.dateEmission)}${f.dateEcheance ? `<br><span class="petit texte-gris">${f.type === 'proforma' ? 'valable au' : 'échéance'} ${dateSimple(f.dateEcheance)}</span>` : ''}</td>
+        <td class="num">${gnf(f.totalTtc)}${f.type === 'facture' && f.montantPaye && f.statut !== 'payee' ? `<br><span class="petit texte-gris">reste ${gnf(f.totalTtc - f.montantPaye)}</span>` : ''}</td>
+        <td>${badgeFacture(f)}${f.consulteeAt && f.statut === 'emise' ? '<br><span class="petit texte-gris">consultée</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`
+        : vide('Aucun document. Créez une pro forma pour un devis, ou une facture pour un service rendu.');
+    };
+    document.getElementById('f-type').addEventListener('change', (e) => { filtreFactures.type = e.target.value; charger(); });
+    let m; document.getElementById('f-q-fac').addEventListener('input', (e) => { clearTimeout(m); m = setTimeout(() => { filtreFactures.q = e.target.value; charger(); }, 300); });
+    contenu.querySelector('#liste-factures').addEventListener('click', (e) => { const tr = e.target.closest('[data-facture]'); if (tr) detailFacture(tr.dataset.facture); });
+    await charger();
+  }
+
+  async function detailFacture(id) {
+    const corps = ouvrirPanneau('Facture', '<div class="chargement"></div>');
+    panneau.classList.add('large');
+    const { facture: f } = await A.facture(id);
+    document.getElementById('panneau-titre').innerHTML = `${libType(f.type)} ${echapper(f.numero)} ${badgeFacture(f)}`;
+    const reste = f.totalTtc - f.montantPaye;
+    corps.innerHTML = `
+      <div id="actions-facture" class="flex mb-1"></div>
+      ${f.statut === 'acceptee' ? `<div class="encadre succes mb-1">${icone('check')} Acceptée en ligne par <b>${echapper(f.reponse?.nom || '')}</b> le ${dateHeure(f.reponse?.date)}. Vous pouvez la convertir en facture.</div>` : ''}
+      ${f.statut === 'refusee' ? `<div class="encadre erreur mb-1">Refusée par ${echapper(f.reponse?.nom || 'le client')} le ${dateHeure(f.reponse?.date)}. Modifiez l’offre pour la proposer à nouveau.</div>` : ''}
+      ${f.statut === 'annulee' ? `<div class="encadre erreur mb-1">Annulée${f.motifAnnulation ? ` : ${echapper(f.motifAnnulation)}` : ''}.</div>` : ''}
+      <dl class="tableau-def">
+        <dt>Client</dt><dd><b>${echapper(f.client.nom)}</b>${f.client.entreprise ? ` · ${echapper(f.client.entreprise)}` : ''}${f.client.telephone ? `<br><a href="${UI.telLien(f.client.telephone)}">${echapper(f.client.telephone)}</a>` : ''}${f.client.email ? ` · ${echapper(f.client.email)}` : ''}${f.client.adresse ? `<br>${echapper(f.client.adresse)}` : ''}${f.client.nif ? `<br>NIF ${echapper(f.client.nif)}` : ''}</dd>
+        ${f.objet ? `<dt>Objet</dt><dd>${echapper(f.objet)}</dd>` : ''}
+        <dt>Date</dt><dd>${dateSimple(f.dateEmission)}${f.dateEcheance ? ` · ${f.type === 'proforma' ? 'valable jusqu’au' : 'échéance le'} ${dateSimple(f.dateEcheance)}` : ''}</dd>
+        ${f.reservationReference ? `<dt>Réservation</dt><dd><a href="#" data-resa="${f.reservationId}">${echapper(f.reservationReference)}</a></dd>` : ''}
+        ${f.proformaNumero ? `<dt>Pro forma</dt><dd><a href="#" data-facture-lien="${f.proformaId}">${echapper(f.proformaNumero)}</a></dd>` : ''}
+        ${f.factureNumero ? `<dt>Facture</dt><dd>${echapper(f.factureNumero)}</dd>` : ''}
+        <dt>Suivi</dt><dd>${f.consulteeAt ? `Ouverte par le client le ${dateHeure(f.consulteeAt)}` : 'Pas encore ouverte par le client'}${f.creePar ? `<br><span class="petit texte-gris">Établie par ${echapper(f.creePar)} le ${dateHeure(f.createdAt)}</span>` : ''}</dd>
+      </dl>
+      <div class="tableau-wrap mt-1"><table class="tableau"><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>
+        ${f.lignes.map((l) => `<tr><td>${echapper(l.designation)}</td><td class="num">${nombre(l.quantite)}${l.unite ? ' ' + echapper(l.unite) : ''}</td><td class="num">${gnf(l.prixUnitaire)}</td><td class="num">${gnf(Math.round(l.quantite * l.prixUnitaire))}</td></tr>`).join('')}
+      </tbody></table></div>
+      <ul class="lignes-prix mt-1">
+        ${f.remise ? `<li class="remise"><span>Remise</span><span>− ${gnf(f.remise)}</span></li>` : ''}
+        ${f.tvaPct ? `<li><span>Total HT</span><span>${gnf(f.totalHt)}</span></li><li><span>TVA ${nombre(f.tvaPct)} %</span><span>${gnf(f.montantTva)}</span></li>` : ''}
+      </ul>
+      <div class="total-prix"><span>Total ${f.tvaPct ? 'TTC' : ''}</span><b>${gnf(f.totalTtc)}</b></div>
+      ${f.type === 'facture' ? `<h3 class="mt-2">Règlements</h3>${f.paiements.length ? `<ul class="lignes-prix">${f.paiements.map((p) => `<li><span>${dateSimple(p.date)} · ${MODES_REGLEMENT[p.mode] || p.mode}${p.reference ? ` · réf. ${echapper(p.reference)}` : ''}</span><span>${gnf(p.montant)}</span></li>`).join('')}</ul>` : '<p class="texte-gris">Aucun règlement enregistré.</p>'}
+        ${f.statut !== 'annulee' ? `<div class="total-prix"><span>Reste à payer</span><b>${gnf(reste)}</b></div>` : ''}` : ''}
+      ${f.notes ? `<h3 class="mt-2">Note interne</h3><p style="white-space:pre-wrap">${echapper(f.notes)}</p>` : ''}
+      ${f.statut !== 'annulee' ? '<div class="carte-admin mt-2" data-partage></div>' : ''}`;
+    corps.querySelector('[data-resa]')?.addEventListener('click', (e) => { e.preventDefault(); detailResa(f.reservationId); });
+    corps.querySelector('[data-facture-lien]')?.addEventListener('click', (e) => { e.preventDefault(); detailFacture(f.proformaId); });
+    if (f.statut !== 'annulee') blocPartage(corps, {
+      genre: 'facture', id: f.id, jeton: f.jeton, telephone: f.client.telephone, email: f.client.email,
+      sujet: `${f.type === 'proforma' ? 'Facture pro forma' : 'Facture'} ${f.numero} – allbusiness224`,
+      message: f.type === 'proforma' ? `Veuillez trouver notre offre (facture pro forma ${f.numero}) d'un montant de ${gnf(f.totalTtc)}. Vous pouvez l'accepter en ligne :` : `Veuillez trouver votre facture ${f.numero} d'un montant de ${gnf(f.totalTtc)} :`,
+    });
+    const actions = corps.querySelector('#actions-facture');
+    const bouton = (lib, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = `btn btn-petit ${cls}`; b.innerHTML = lib; b.addEventListener('click', () => fn(b)); actions.append(b); };
+    const executer = (fn, msg, suite) => (b) => occupe(b, async () => {
+      try { const r = await fn(); notifier(msg, 'succes'); await (suite ? suite(r) : detailFacture(id)); if (location.hash === '#factures') factures(); } catch (e) { notifier(e.message, 'erreur'); }
+    });
+    if (f.type === 'proforma' && ['emise', 'acceptee'].includes(f.statut)) bouton(`${icone('check')} Convertir en facture`, 'btn-principal', (b) => {
+      if (confirm(`Créer la facture définitive à partir de la pro forma ${f.numero} ?`)) executer(() => A.convertirFacture(id), 'Facture créée.', (r) => detailFacture(r.facture.id))(b);
+    });
+    if (f.type === 'proforma' && ['emise', 'refusee'].includes(f.statut)) bouton(`${icone('crayon')} Modifier`, 'btn-contour', () => formulaireFacture('proforma', f));
+    if (f.type === 'proforma' && f.statut === 'emise') {
+      bouton('Acceptée par le client', 'btn-contour', executer(() => A.statutFacture(id, 'acceptee'), 'Pro forma marquée acceptée.'));
+      bouton('Refusée', 'btn-contour', executer(() => A.statutFacture(id, 'refusee'), 'Pro forma marquée refusée.'));
+    }
+    if (f.type === 'facture' && f.statut === 'emise') bouton(`${icone('argent')} Enregistrer un règlement`, 'btn-principal', () => formulaireReglement(f, reste));
+    if (f.type === 'facture' && f.statut === 'emise' && !f.montantPaye) bouton(`${icone('crayon')} Modifier`, 'btn-contour', () => notifier('Une facture émise ne se modifie pas : annulez-la (motif) et établissez-en une nouvelle.', 'info'));
+    if (!['annulee', 'convertie', 'payee'].includes(f.statut) && !f.montantPaye) bouton('Annuler', 'btn-danger', (b) => {
+      const motif = prompt('Motif de l’annulation :');
+      if (motif) executer(() => A.annulerFacture(id, motif), 'Document annulé.')(b);
+    });
+  }
+
+  function formulaireReglement(f, reste) {
+    const d = UI.modale(`<h2>Règlement · ${echapper(f.numero)}</h2><form novalidate>
+      <div class="double"><div class="champ"><label>Montant (GNF)</label><input class="saisie" name="montant" type="number" min="1" max="${reste}" value="${reste}"></div>
+      <div class="champ"><label>Date</label><input class="saisie" name="date" type="date" value="${new Date().toISOString().slice(0, 10)}"></div></div>
+      <div class="double"><div class="champ"><label>Mode</label><select class="saisie" name="mode">${Object.entries(MODES_REGLEMENT).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="champ"><label>Référence (reçu, transaction…)</label><input class="saisie" name="reference"></div></div>
+      <div class="actions"><button type="button" class="btn btn-contour" data-fermer>Annuler</button><button class="btn btn-principal" type="submit">Enregistrer</button></div></form>`);
+    d.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(e.target));
+      occupe(e.submitter, async () => {
+        try { await A.paiementFacture(f.id, { ...v, montant: Number(v.montant), reference: v.reference || null }); d.close(); notifier('Règlement enregistré.', 'succes'); await detailFacture(f.id); if (location.hash === '#factures') factures(); } catch (err) { afficherErreurs(e.target, err); }
+      });
+    });
+  }
+
+  /** Formulaire de pro forma ou de facture. `init` : facture existante (modification) ou valeurs proposées (réservation, demande). */
+  async function formulaireFacture(type, init = {}) {
+    const modif = Boolean(init.id);
+    const corps = ouvrirPanneau(modif ? `Modifier ${init.numero}` : type === 'proforma' ? 'Nouvelle facture pro forma' : 'Nouvelle facture', '<div class="chargement"></div>');
+    panneau.classList.add('large');
+    const { entreprise: e } = await reglages();
+    const c = init.client || {};
+    const plus = (jours) => new Date(Date.now() + jours * 86400_000).toISOString().slice(0, 10);
+    const lignes = init.lignes?.length ? init.lignes : [{ designation: '', quantite: 1, unite: 'jour', prixUnitaire: 0 }];
+    const ch = (nom, lib, val, attrs = '') => `<div class="champ"><label>${lib}</label><input class="saisie" name="${nom}" value="${echapper(val ?? '')}" ${attrs}></div>`;
+    corps.innerHTML = `<form novalidate id="f-facture">
+      <h3>Client</h3>
+      <div class="double">${ch('clientNom', 'Nom du client ou de la société *', c.nom)}${ch('clientEntreprise', 'Entreprise / service', c.entreprise)}</div>
+      <div class="double">${ch('clientTelephone', 'Téléphone', c.telephone, 'type="tel"')}${ch('clientEmail', 'E-mail', c.email, 'type="email"')}</div>
+      <div class="double">${ch('clientAdresse', 'Adresse', c.adresse)}${ch('clientNif', 'NIF du client', c.nif)}</div>
+      <h3 class="mt-1">Document</h3>
+      ${ch('objet', 'Objet', init.objet, 'placeholder="ex. Mise à disposition de 3 Toyota Hilux avec chauffeur – mission Boké"')}
+      <div class="double">${ch('dateEmission', 'Date', init.dateEmission || new Date().toISOString().slice(0, 10), 'type="date"')}
+        ${ch('dateEcheance', type === 'proforma' ? 'Offre valable jusqu’au' : 'Date d’échéance', init.dateEcheance || plus(type === 'proforma' ? e.validiteJours : e.echeanceJours), 'type="date"')}</div>
+      <h3 class="mt-1">Prestations</h3>
+      <div class="lignes-facture"><div class="ligne-facture entete-lignes"><span>Désignation</span><span>Qté</span><span>Unité</span><span>Prix unitaire (GNF)</span><span>Montant</span><span></span></div><div id="lignes"></div></div>
+      <button type="button" class="btn btn-contour btn-petit mt-1" id="ajout-ligne">${icone('plus')} Ajouter une ligne</button>
+      <div class="double mt-1">${ch('remise', 'Remise globale (GNF)', init.remise || 0, 'type="number" min="0"')}${ch('tvaPct', 'TVA (%)', init.tvaPct ?? e.tvaPct, 'type="number" min="0" max="100" step="0.01"')}</div>
+      <ul class="lignes-prix" id="totaux"></ul>
+      <div class="total-prix"><span>Total TTC</span><b id="total-ttc">—</b></div>
+      <div class="champ mt-1"><label>Conditions (visibles par le client)</label><textarea class="saisie" name="conditions" rows="3">${echapper(init.conditions ?? e.conditions ?? '')}</textarea></div>
+      <div class="champ"><label>Note interne (jamais visible par le client)</label><textarea class="saisie" name="notes" rows="2">${echapper(init.notes || '')}</textarea></div>
+      <button class="btn btn-principal btn-bloc" type="submit">${modif ? 'Enregistrer les modifications' : type === 'proforma' ? 'Créer la pro forma' : 'Créer la facture'}</button></form>`;
+    const f = corps.querySelector('form'), zone = corps.querySelector('#lignes');
+    const ligneHtml = (l) => `<div class="ligne-facture"><input class="saisie" data-k="designation" value="${echapper(l.designation)}" placeholder="ex. Location Toyota Land Cruiser V8" aria-label="Désignation">
+      <input class="saisie" data-k="quantite" type="number" min="0" step="any" value="${l.quantite}" aria-label="Quantité">
+      <input class="saisie" data-k="unite" value="${echapper(l.unite || '')}" placeholder="jour" aria-label="Unité">
+      <input class="saisie" data-k="prixUnitaire" type="number" step="1" value="${l.prixUnitaire}" aria-label="Prix unitaire">
+      <span class="num montant-ligne"></span><button type="button" class="btn-icone" data-suppr title="Supprimer la ligne" aria-label="Supprimer la ligne">${icone('fermer')}</button></div>`;
+    zone.innerHTML = lignes.map(ligneHtml).join('');
+    const lire = () => [...zone.querySelectorAll('.ligne-facture')].map((d) => Object.fromEntries([...d.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value])))
+      .map((l) => ({ designation: l.designation.trim(), quantite: Number(l.quantite), unite: l.unite.trim() || null, prixUnitaire: Math.round(Number(l.prixUnitaire)) }));
+    const recalculer = () => {
+      const ls = lire();
+      zone.querySelectorAll('.montant-ligne').forEach((s, i) => { s.textContent = nombre(Math.round(ls[i].quantite * ls[i].prixUnitaire || 0)); });
+      const brut = ls.reduce((s, l) => s + Math.round((l.quantite || 0) * (l.prixUnitaire || 0)), 0);
+      const remise = Number(f.remise.value) || 0, pct = Number(f.tvaPct.value) || 0, ht = brut - remise, tva = Math.round(ht * pct / 100);
+      corps.querySelector('#totaux').innerHTML = `<li><span>Sous-total</span><span>${gnf(brut)}</span></li>${remise ? `<li class="remise"><span>Remise</span><span>− ${gnf(remise)}</span></li>` : ''}${pct ? `<li><span>Total HT</span><span>${gnf(ht)}</span></li><li><span>TVA ${pct} %</span><span>${gnf(tva)}</span></li>` : ''}`;
+      corps.querySelector('#total-ttc').textContent = gnf(ht + tva);
+    };
+    zone.addEventListener('input', recalculer); f.remise.addEventListener('input', recalculer); f.tvaPct.addEventListener('input', recalculer);
+    zone.addEventListener('click', (ev) => { const b = ev.target.closest('[data-suppr]'); if (b && zone.children.length > 1) { b.parentElement.remove(); recalculer(); } });
+    corps.querySelector('#ajout-ligne').addEventListener('click', () => { zone.insertAdjacentHTML('beforeend', ligneHtml({ designation: '', quantite: 1, unite: 'jour', prixUnitaire: 0 })); zone.lastElementChild.querySelector('input').focus(); recalculer(); });
+    recalculer();
+    f.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      const vide = (x) => (x === '' ? null : x);
+      const donnees = {
+        type, clientNom: v.clientNom, clientEntreprise: vide(v.clientEntreprise), clientTelephone: vide(v.clientTelephone), clientEmail: vide(v.clientEmail),
+        clientAdresse: vide(v.clientAdresse), clientNif: vide(v.clientNif), objet: vide(v.objet), dateEmission: vide(v.dateEmission), dateEcheance: vide(v.dateEcheance),
+        lignes: lire().filter((l) => l.designation), remise: Number(v.remise) || 0, tvaPct: Number(v.tvaPct) || 0,
+        conditions: vide(v.conditions), notes: vide(v.notes), reservationId: init.reservationId || null, demandeId: init.demandeId || null,
+      };
+      if (!donnees.lignes.length) { notifier('Ajoutez au moins une prestation.', 'erreur'); return; }
+      occupe(ev.submitter, async () => {
+        try {
+          const r = modif ? await A.majFacture(init.id, donnees) : await A.creerFacture(donnees);
+          notifier(modif ? 'Modifications enregistrées.' : `${libType(type)} ${r.facture.numero} créée.`, 'succes');
+          await detailFacture(r.facture.id);
+          if (location.hash === '#factures') factures();
+        } catch (err) { afficherErreurs(f, err); }
+      });
+    });
+  }
+
+  /* ---------- Protocoles de partenariat ---------- */
+  const STATUTS_PROTOCOLE = { brouillon: ['Brouillon', 'gris'], envoye: ['Envoyé', 'or'], accepte: ['Accepté', 'vert'], refuse: ['Refusé', 'rouge'], annule: ['Annulé', 'gris'] };
+  const badgeProtocole = (p) => `<span class="badge ${STATUTS_PROTOCOLE[p.statut][1]}">${STATUTS_PROTOCOLE[p.statut][0]}</span>`;
+
+  async function protocoles() {
+    const ps = await A.protocoles();
+    contenu.innerHTML = entete('Partenariats', `<button class="btn btn-principal btn-petit" id="nouveau-protocole">${icone('plus')} Nouveau protocole</button>`) + `
+      <div class="carte-admin">${ps.length ? `<div class="tableau-wrap"><table class="tableau"><thead><tr><th>Numéro</th><th>Partenaire</th><th>Type de partenariat</th><th>Date</th><th>État</th></tr></thead><tbody>${ps.map((p) => `
+        <tr class="cliquable" data-protocole="${p.id}"><td><b>${echapper(p.numero)}</b></td>
+        <td>${echapper(p.partenaire.raisonSociale)}<br><span class="petit texte-gris">${echapper(p.partenaire.representant)}${p.partenaire.fonction ? `, ${echapper(p.partenaire.fonction)}` : ''}</span></td>
+        <td class="petit">${echapper(p.modeleLibelle.split(' (')[0])}</td>
+        <td>${dateSimple(p.createdAt)}${p.reponse ? `<br><span class="petit texte-gris">réponse le ${dateSimple(p.reponse.date)}</span>` : ''}</td>
+        <td>${badgeProtocole(p)}${p.consulteAt && p.statut === 'envoye' ? '<br><span class="petit texte-gris">consulté</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`
+        : vide('Aucun protocole. Proposez un partenariat à une entreprise, un hôtel, une agence de voyage ou un propriétaire de véhicules.')}</div>`;
+    document.getElementById('nouveau-protocole').addEventListener('click', () => formulaireProtocole());
+    contenu.querySelectorAll('[data-protocole]').forEach((tr) => tr.addEventListener('click', () => detailProtocole(tr.dataset.protocole)));
+  }
+
+  const champsConditions = (modele, c = {}) => {
+    const n = (nom, lib, val, attrs = '') => `<div class="champ"><label>${lib}</label><input class="saisie" name="c.${nom}" type="number" value="${val ?? ''}" ${attrs}></div>`;
+    const propres = {
+      entreprise: n('remisePct', 'Remise sur les tarifs publics (%)', c.remisePct, 'min="0" max="100" step="0.5"'),
+      apporteur: n('commissionPct', 'Commission de l’apporteur (%)', c.commissionPct, 'min="0" max="100" step="0.5"'),
+      proprietaire: n('partageProprietairePct', 'Part reversée au propriétaire (%)', c.partageProprietairePct, 'min="0" max="100" step="0.5"') + n('vehicules', 'Nombre de véhicules confiés', c.vehicules, 'min="0"'),
+    }[modele];
+    return `<div class="triple">${propres}${n('dureeMois', 'Durée (mois)', c.dureeMois, 'min="1" max="120"')}${n('delaiPaiement', 'Délai de paiement (jours)', c.delaiPaiement, 'min="0" max="180"')}
+      <div class="champ"><label>Date d’effet</label><input class="saisie" name="c.dateEffet" type="date" value="${c.dateEffet || ''}"><span class="aide">Vide : à la signature</span></div></div>
+      <div class="champ"><label>Conditions particulières (facultatif, ajoutées en dernier article)</label><textarea class="saisie" name="c.conditionsParticulieres" rows="2">${echapper(c.conditionsParticulieres || '')}</textarea></div>`;
+  };
+  const champsPartenaire = (p = {}) => {
+    const ch = (nom, lib, val, attrs = '') => `<div class="champ"><label>${lib}</label><input class="saisie" name="partenaire${nom}" value="${echapper(val ?? '')}" ${attrs}></div>`;
+    return `<div class="double">${ch('RaisonSociale', 'Raison sociale *', p.raisonSociale)}${ch('Adresse', 'Adresse', p.adresse)}</div>
+      <div class="double">${ch('Representant', 'Représenté(e) par *', p.representant)}${ch('Fonction', 'Fonction', p.fonction, 'placeholder="ex. Directeur général"')}</div>
+      <div class="double">${ch('Telephone', 'Téléphone', p.telephone, 'type="tel"')}${ch('Email', 'E-mail', p.email, 'type="email"')}</div>
+      <div class="double">${ch('Rccm', 'RCCM', p.rccm)}${ch('Nif', 'NIF', p.nif)}</div>`;
+  };
+  /** Lit le formulaire : champs « partenaire… » tels quels, champs « c.… » rassemblés dans conditions. */
+  const lireProtocole = (f) => {
+    const v = Object.fromEntries(new FormData(f)), d = { conditions: {} };
+    for (const [k, x] of Object.entries(v)) {
+      if (k.startsWith('c.')) { const cle = k.slice(2); if (x !== '') d.conditions[cle] = cle === 'conditionsParticulieres' || cle === 'dateEffet' ? x : Number(x); else if (['dateEffet', 'conditionsParticulieres', 'vehicules'].includes(cle)) d.conditions[cle] = null; }
+      else d[k] = x === '' ? null : x;
+    }
+    return d;
+  };
+
+  async function formulaireProtocole(init = {}) {
+    const { modeles, conditionsParDefaut } = await reglages();
+    const corps = ouvrirPanneau('Nouveau protocole de partenariat', `<form novalidate>
+      <div class="champ"><label>Type de partenariat</label><select class="saisie" name="modele">${Object.entries(modeles).map(([k, l]) => `<option value="${k}" ${init.modele === k ? 'selected' : ''}>${echapper(l)}</option>`).join('')}</select></div>
+      <h3 class="mt-1">Partenaire</h3>${champsPartenaire(init.partenaire)}
+      <h3 class="mt-1">Conditions</h3><div id="conditions"></div>
+      <p class="petit texte-gris">Le texte complet est généré à partir de ces informations. Vous pourrez le relire et le modifier librement avant de l’envoyer.</p>
+      <button class="btn btn-principal btn-bloc" type="submit">Générer le protocole</button></form>`);
+    panneau.classList.add('large');
+    const f = corps.querySelector('form');
+    const majConditions = () => { corps.querySelector('#conditions').innerHTML = champsConditions(f.modele.value, conditionsParDefaut[f.modele.value]); };
+    f.modele.addEventListener('change', majConditions); majConditions();
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const d = { ...lireProtocole(f), demandeId: init.demandeId || null };
+      occupe(e.submitter, async () => {
+        try { const r = await A.creerProtocole(d); notifier(`Protocole ${r.protocole.numero} créé : relisez-le puis envoyez-le.`, 'succes'); await detailProtocole(r.protocole.id); if (location.hash === '#protocoles') protocoles(); } catch (err) { afficherErreurs(f, err); }
+      });
+    });
+  }
+
+  async function detailProtocole(id) {
+    const corps = ouvrirPanneau('Protocole', '<div class="chargement"></div>');
+    panneau.classList.add('large');
+    const { protocole: p } = await A.protocole(id);
+    document.getElementById('panneau-titre').innerHTML = `${echapper(p.numero)} ${badgeProtocole(p)}`;
+    const modifiable = !['accepte', 'annule'].includes(p.statut);
+    corps.innerHTML = `
+      <div id="actions-protocole" class="flex mb-1"></div>
+      ${p.statut === 'accepte' ? `<div class="encadre succes mb-1">${icone('check')} Accepté par <b>${echapper(p.reponse?.nom || '')}</b>${p.reponse?.fonction ? `, ${echapper(p.reponse.fonction)}` : ''}, le ${dateHeure(p.reponse?.date)}.${p.reponse?.commentaire ? `<br>« ${echapper(p.reponse.commentaire)} »` : ''}</div>` : ''}
+      ${p.statut === 'refuse' ? `<div class="encadre erreur mb-1">Refusé par ${echapper(p.reponse?.nom || 'le partenaire')} le ${dateHeure(p.reponse?.date)}.${p.reponse?.commentaire ? `<br>« ${echapper(p.reponse.commentaire)} »` : ''}<br>Modifiez le texte et enregistrez : le protocole sera de nouveau proposé.</div>` : ''}
+      ${p.statut === 'brouillon' ? `<div class="encadre info mb-1">${icone('info')} Brouillon : relisez et ajustez le texte ci-dessous, puis cliquez sur « Valider pour envoi » pour obtenir le lien à partager (WhatsApp, SMS, e-mail).</div>` : ''}
+      <p class="petit texte-gris">${echapper(p.modeleLibelle)} · créé le ${dateHeure(p.createdAt)}${p.creePar ? ` par ${echapper(p.creePar)}` : ''}${p.envoyeAt ? ` · envoyé le ${dateHeure(p.envoyeAt)}` : ''}${p.consulteAt ? ` · ouvert par le partenaire le ${dateHeure(p.consulteAt)}` : ''}</p>
+      ${!['annule', 'brouillon'].includes(p.statut) ? '<div class="carte-admin" data-partage></div>' : ''}
+      <form novalidate id="f-protocole">
+        <h3 class="mt-1">Partenaire</h3>${champsPartenaire(p.partenaire)}
+        <h3 class="mt-1">Conditions</h3>${champsConditions(p.modele, p.conditions)}
+        <div class="champ"><label>Objet</label><input class="saisie" name="objet" value="${echapper(p.objet)}"></div>
+        <div class="champ"><label>Texte du protocole</label><textarea class="saisie texte-protocole" name="contenu" rows="22">${echapper(p.contenu)}</textarea>
+          <span class="aide">Une ligne « Article N – Titre » ouvre un article ; une ligne commençant par « - » est un point de liste.</span></div>
+        ${modifiable ? `<div class="flex"><button class="btn btn-principal" type="submit">Enregistrer le texte</button><button class="btn btn-contour" type="button" id="regenerer">Régénérer depuis le modèle</button></div>` : ''}
+      </form>`;
+    const f = corps.querySelector('#f-protocole');
+    if (!modifiable) f.querySelectorAll('input, textarea, select').forEach((i) => { i.disabled = true; });
+    if (!['annule', 'brouillon'].includes(p.statut)) blocPartage(corps, {
+      genre: 'protocole', id: p.id, jeton: p.jeton, telephone: p.partenaire.telephone, email: p.partenaire.email,
+      sujet: `Proposition de partenariat ${p.numero} – allbusiness224`,
+      message: `Nous avons le plaisir de vous proposer un protocole de partenariat (${p.numero}). Vous pouvez le lire et l'accepter en ligne :`,
+    });
+    const enregistrer = (regenerer) => async (e) => {
+      e.preventDefault();
+      if (regenerer && !confirm('Remplacer le texte actuel par un texte généré à partir du modèle et des informations ci-dessus ? Vos modifications manuelles du texte seront perdues.')) return;
+      const d = lireProtocole(f);
+      occupe(regenerer ? e.currentTarget : e.submitter, async () => {
+        try { await A.majProtocole(id, { ...d, regenerer }); notifier(regenerer ? 'Texte régénéré.' : 'Protocole enregistré.', 'succes'); await detailProtocole(id); if (location.hash === '#protocoles') protocoles(); } catch (err) { afficherErreurs(f, err); }
+      });
+    };
+    if (modifiable) { f.addEventListener('submit', enregistrer(false)); corps.querySelector('#regenerer').addEventListener('click', enregistrer(true)); }
+    const actions = corps.querySelector('#actions-protocole');
+    const bouton = (lib, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = `btn btn-petit ${cls}`; b.innerHTML = lib; b.addEventListener('click', () => fn(b)); actions.append(b); };
+    const executer = (fn, msg) => (b) => occupe(b, async () => {
+      try { await fn(); notifier(msg, 'succes'); await detailProtocole(id); if (location.hash === '#protocoles') protocoles(); } catch (e) { notifier(e.message, 'erreur'); }
+    });
+    if (['brouillon', 'refuse'].includes(p.statut)) bouton(`${icone('check')} Valider pour envoi`, 'btn-principal', executer(() => A.envoyerProtocole(id), 'Protocole prêt : partagez le lien au partenaire.'));
+    if (['envoye', 'brouillon'].includes(p.statut)) bouton('Signé sur papier', 'btn-contour', (b) => { if (confirm('Enregistrer ce protocole comme accepté (signature papier) ?')) executer(() => A.statutProtocole(id, 'accepte'), 'Protocole marqué accepté.')(b); });
+    if (p.statut === 'envoye') bouton('Refusé', 'btn-contour', executer(() => A.statutProtocole(id, 'refuse'), 'Protocole marqué refusé.'));
+    if (p.statut !== 'annule') bouton('Annuler', 'btn-danger', (b) => { if (confirm('Annuler ce protocole ? Le lien ne permettra plus de l’accepter.')) executer(() => A.statutProtocole(id, 'annule'), 'Protocole annulé.')(b); });
+  }
+
   /* ---------- Navigation ---------- */
-  const VUES = { tableau, reservations, planning, flotte, clients, demandes, agences, personnel, parametres, sms };
+  const VUES = { tableau, reservations, planning, flotte, clients, demandes, factures, protocoles, agences, personnel, parametres, sms };
   async function rafraichir() {
     const id = location.hash.slice(1);
     const vue = RUBRIQUES.some(([r]) => r === id) ? id : 'tableau';
