@@ -1,7 +1,9 @@
 // Modèles de protocoles de partenariat. Le texte généré est ensuite modifiable librement dans l'administration.
 // Format du texte : une ligne « Article N – Titre » ouvre un article, une ligne « - … » est un point de liste,
 // une ligne vide sépare les paragraphes (voir public/js/document.js qui le met en page).
-// Textes à faire relire par un juriste avant le premier envoi.
+// Textes à faire relire par un juriste avant le premier envoi. Version anglaise : modeles-protocole-en.js.
+import { MODELES_TEXTE_EN } from './modeles-protocole-en.js';
+export { MODELES_EN } from './modeles-protocole-en.js';
 
 export const MODELES = {
   entreprise: 'Entreprise cliente (tarifs négociés, location courte et longue durée)',
@@ -159,8 +161,8 @@ ${FIN(c, 7)}`,
   }),
 };
 
-/** Génère l'objet et le texte d'un protocole à partir du modèle, de l'entreprise et du partenaire. */
-export function genererProtocole(modele, entreprise, partenaire, conditions) {
+/** Génère l'objet et le texte d'un protocole (en français ou en anglais) à partir du modèle, de l'entreprise et du partenaire. */
+export function genererProtocole(modele, entreprise, partenaire, conditions, langue = 'fr') {
   const c = { ...DEFAUTS[modele], ...Object.fromEntries(Object.entries(conditions || {}).filter(([, v]) => v !== '' && v != null)) };
-  return MODELES_TEXTE[modele](entreprise, partenaire, c);
+  return (langue === 'en' ? MODELES_TEXTE_EN : MODELES_TEXTE)[modele](entreprise, partenaire, c);
 }

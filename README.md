@@ -46,7 +46,8 @@ Deux rôles : **agent d'agence** et **administrateur**.
 - Une pro forma acceptée (en ligne par le client, ou marquée par l'équipe) se **convertit** en facture définitive. Une facture émise ne se modifie pas : on l'annule avec un motif et on en établit une nouvelle. Règlements partiels enregistrés, statut *Payée* au solde.
 - **Protocoles** (rubrique *Partenariats*) : trois modèles (entreprise cliente, apporteur d'affaires, propriétaire de véhicules) génèrent un texte complet, modifiable librement avant envoi. Brouillon → envoyé → accepté / refusé / annulé.
 - **Envoi direct** : chaque document a un lien secret `/document.html?d=…` (non indexé) à partager par WhatsApp, SMS ou e-mail depuis l'administration. Le destinataire le lit sans compte, l'imprime ou l'enregistre en PDF, et **accepte ou refuse en ligne** (nom, date, heure et IP enregistrés, équipe prévenue par SMS).
-- Identité imprimée (raison sociale, représentant, RCCM, NIF), TVA, validité et échéance : *Paramètres*. Faire relire les modèles de protocole par un juriste avant le premier envoi.
+- **Français ou anglais** : chaque document a sa langue (celle du client de la réservation par défaut). Un document en anglais s'ouvre sur `/en/document.html`, avec libellés, montant en lettres, protocole, SMS, messages de partage et formulaire d'acceptation en anglais. Changer la langue d'un protocole régénère son texte.
+- Identité imprimée (raison sociale, représentant et sa fonction en anglais, RCCM, NIF), TVA, validité, échéance et conditions par défaut (FR et EN) : *Paramètres*. Faire relire les modèles de protocole par un juriste avant le premier envoi.
 
 ## Référencement (SEO) et assistants IA
 

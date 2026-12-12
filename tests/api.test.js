@@ -19,7 +19,7 @@ function agent() {
   const a = request.agent(app);
   return {
     get: (u) => a.get(u),
-    post: (u, corps) => a.post(u).set('X-AB224', '1').send(corps),
+    post: (u, corps, entetes = {}) => a.post(u).set('X-AB224', '1').set(entetes).send(corps),
     patch: (u, corps) => a.patch(u).set('X-AB224', '1').send(corps),
     put: (u, corps) => a.put(u).set('X-AB224', '1').send(corps),
   };
@@ -383,4 +383,44 @@ test('protocoles de partenariat : modèle, envoi, acceptation en ligne', async (
   assert.equal(final.reponse.fonction, 'Directrice générale');
   assert.equal((await agent().post(`/api/documents/${p.jeton}/reponse`, { decision: 'refuser', nom: 'Autre' })).status, 400, 'réponse unique');
   assert.equal((await admin.put(`/api/admin/protocoles/${p.id}`, { partenaireRaisonSociale: 'X', partenaireRepresentant: 'Y', objet: 'Objet modifié', contenu: p.contenu })).status, 400);
+});
+
+test('documents en anglais : protocole, facture, lien /en, SMS et réponse', async () => {
+  const admin = await connecte('620000001');
+  const cree = await admin.post('/api/admin/protocoles', {
+    modele: 'entreprise', langue: 'en', partenaireRaisonSociale: 'Simandou Mining Ltd', partenaireRepresentant: 'John Smith',
+    partenaireFonction: 'Country Manager', partenaireTelephone: '+447700900123', conditions: { remisePct: 15, dureeMois: 24 },
+  });
+  assert.equal(cree.status, 201, JSON.stringify(cree.body));
+  const p = cree.body.protocole;
+  assert.equal(p.langue, 'en');
+  assert.match(p.objet, /^Partnership agreement/);
+  assert.match(p.contenu, /15% discount/);
+  assert.match(p.contenu, /24 months/);
+  assert.match(p.contenu, /Service Director|Director/);
+  assert.doesNotMatch(p.contenu, /Article 1 – Objet/);
+  const envoi = await admin.post(`/api/admin/protocoles/${p.id}/envoyer`, {});
+  assert.match(envoi.body.lien, /\/en\/document\.html\?d=/);
+  await admin.post(`/api/admin/documents/protocole/${p.id}/sms`, {});
+  assert.ok(smsEnvoyes.some((s) => s.message.includes(p.numero) && s.message.includes('partnership agreement') && s.message.includes('/en/document.html')));
+  // Réponse en ligne : messages d'erreur en anglais depuis la page anglaise
+  const sansCase = await agent().post(`/api/documents/${p.jeton}/reponse`, { decision: 'accepter', nom: 'John Smith' }, { 'X-AB224-Langue': 'en' });
+  assert.equal(sansCase.status, 400);
+  assert.match(sansCase.body.erreur, /read and approved/);
+  // Passage en français : texte régénéré dans la langue choisie
+  const fr = await admin.put(`/api/admin/protocoles/${p.id}`, { partenaireRaisonSociale: 'Simandou Mining Ltd', partenaireRepresentant: 'John Smith', objet: p.objet, contenu: p.contenu, langue: 'fr' });
+  assert.equal(fr.body.protocole.langue, 'fr');
+  assert.match(fr.body.protocole.contenu, /Article 1 – Objet/);
+
+  // Facture : langue reprise du client de la réservation, conservée à la conversion
+  const f = await admin.post('/api/admin/factures', { type: 'proforma', langue: 'en', clientNom: 'Emma Brown', lignes: [{ designation: 'Toyota RAV4 rental', quantite: 3, unite: 'day', prixUnitaire: 600000 }] });
+  assert.equal(f.body.facture.langue, 'en');
+  assert.match(f.body.facture.conditions, /^Payment in Guinean francs/);
+  const pub = await agent().get(`/api/documents/${f.body.facture.jeton}`);
+  assert.equal(pub.body.document.langue, 'en');
+  assert.ok(pub.body.entreprise.fonctionEn);
+  const fa = await admin.post(`/api/admin/factures/${f.body.facture.id}/convertir`, {});
+  assert.equal(fa.body.facture.langue, 'en');
+  await admin.post(`/api/admin/documents/facture/${fa.body.facture.id}/sms`, { telephone: '+447700900123' });
+  assert.ok(smsEnvoyes.some((s) => s.message.startsWith('allbusiness224: your invoice') && s.message.includes('/en/document.html')));
 });

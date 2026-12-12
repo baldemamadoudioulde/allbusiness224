@@ -35,6 +35,7 @@ const CLES = {
   'entreprise.raison_sociale': () => 'ALLBUSINESS224',
   'entreprise.representant': () => 'Mamadou Aliou Diallo',
   'entreprise.fonction': () => 'Directeur du Service',
+  'entreprise.fonction_en': () => 'Service Director',
   'entreprise.rccm': () => '',
   'entreprise.nif': () => '',
   // Factures : TVA appliquée (0 = prix toutes taxes comprises), validité des pro forma et conditions de paiement
@@ -42,6 +43,7 @@ const CLES = {
   'facture.validite_jours': () => '30',
   'facture.echeance_jours': () => '15',
   'facture.conditions': () => 'Paiement en francs guinéens (GNF) au comptoir, par Orange Money, MTN Mobile Money ou virement bancaire.',
+  'facture.conditions_en': () => 'Payment in Guinean francs (GNF) at the counter, by Orange Money, MTN Mobile Money or bank transfer.',
   'sms.mode': () => config.sms.mode,
   'sms.numero_test': () => config.sms.numeroTest || '',
   'sms.expediteur': () => config.sms.expediteur || '',
@@ -87,11 +89,11 @@ export async function tauxDevises() {
 export async function infosEntreprise() {
   const p = await parametres();
   return {
-    raisonSociale: p['entreprise.raison_sociale'], representant: p['entreprise.representant'], fonction: p['entreprise.fonction'],
+    raisonSociale: p['entreprise.raison_sociale'], representant: p['entreprise.representant'], fonction: p['entreprise.fonction'], fonctionEn: p['entreprise.fonction_en'],
     rccm: p['entreprise.rccm'], nif: p['entreprise.nif'], adresse: p['contact.adresse'], telephone: p['contact.telephone'],
     email: p['contact.email'], banque: p['paiement.banque'], orangeMoney: p['paiement.orange_money'], mtnMomo: p['paiement.mtn_momo'],
     tvaPct: Number(p['facture.tva_pct']) || 0, validiteJours: Number(p['facture.validite_jours']) || 30,
-    echeanceJours: Number(p['facture.echeance_jours']) || 0, conditions: p['facture.conditions'],
+    echeanceJours: Number(p['facture.echeance_jours']) || 0, conditions: p['facture.conditions'], conditionsEn: p['facture.conditions_en'],
   };
 }
 

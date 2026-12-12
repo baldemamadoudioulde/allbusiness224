@@ -61,7 +61,7 @@ export function reservationPublique(r) {
     kmDepart: r.km_depart, kmRetour: r.km_retour, carburantDepart: r.carburant_depart, carburantRetour: r.carburant_retour,
     remiseAt: r.remise_at, retourAt: r.retour_at, motifAnnulation: r.motif_annulation, annuleePar: r.annulee_par,
     noteClient: r.note_client, createdAt: r.created_at,
-    ...(r.client_prenom ? { client: { id: r.client_id, prenom: r.client_prenom, nom: r.client_nom, telephone: r.client_telephone, email: r.client_email, entreprise: r.client_entreprise } } : {}),
+    ...(r.client_prenom ? { client: { id: r.client_id, prenom: r.client_prenom, nom: r.client_nom, telephone: r.client_telephone, email: r.client_email, entreprise: r.client_entreprise, langue: r.client_langue } } : {}),
     ...(r.note_interne !== undefined ? { noteInterne: r.note_interne } : {}),
   };
 }
@@ -70,7 +70,7 @@ export const SELECT_RESERVATION = `
   SELECT r.*, v.marque, v.modele, v.photo, v.categorie_id, v.couleur, v.immatriculation, c.nom AS categorie_nom,
          ad.nom AS depart_nom, ad.ville AS depart_ville, ad.adresse AS depart_adresse,
          ar.nom AS retour_nom, ar.ville AS retour_ville, ar.adresse AS retour_adresse,
-         u.prenom AS client_prenom, u.nom AS client_nom, u.telephone AS client_telephone, u.email AS client_email, u.entreprise AS client_entreprise
+         u.prenom AS client_prenom, u.nom AS client_nom, u.telephone AS client_telephone, u.email AS client_email, u.entreprise AS client_entreprise, u.langue AS client_langue
     FROM reservations r
     JOIN vehicules v ON v.id = r.vehicule_id JOIN categories c ON c.id = v.categorie_id
     JOIN agences ad ON ad.id = r.agence_depart_id JOIN agences ar ON ar.id = r.agence_retour_id

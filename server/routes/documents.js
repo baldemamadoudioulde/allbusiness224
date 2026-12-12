@@ -13,6 +13,8 @@ import { infosEntreprise, reglagesSms } from '../lib/parametres.js';
 import { limiter } from '../lib/limites.js';
 import { envoyerSms } from '../lib/sms.js';
 import { basePublique } from '../lib/seo.js';
+import { langueRequete } from '../lib/sms-textes.js';
+import { t } from '../lib/traduction.js';
 import { MODELES, conditionsParDefaut, genererProtocole } from '../lib/modeles-protocole.js';
 
 export const routesDocumentsAdmin = Router();
@@ -20,7 +22,9 @@ export const routesDocumentsPublics = Router();
 routesDocumentsAdmin.use(exigerPersonnel);
 
 const jeton = () => randomBytes(24).toString('base64url');
-export const lienDocument = (j) => `${basePublique()}/document.html?d=${j}`;
+/** Lien public ; un document en anglais s'ouvre dans la version anglaise du site (/en/). */
+export const lienDocument = (j, langue = 'fr') => `${basePublique()}${langue === 'en' ? '/en' : ''}/document.html?d=${j}`;
+const langue = z.enum(['fr', 'en'], { error: 'Langue invalide.' });
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
 const plusJours = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
 const isoDate = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d);
@@ -61,6 +65,7 @@ const schemaFacture = z.object({
   notes: texteFacultatif(2000),
   reservationId: z.coerce.number().int().positive().optional().nullable(),
   demandeId: z.coerce.number().int().positive().optional().nullable(),
+  langue: langue.optional(),
 });
 
 /** Totaux : somme des lignes − remise = total HT ; TVA éventuelle ; total TTC. */
@@ -72,7 +77,7 @@ export function totaux(lignes, remise = 0, tvaPct = 0) {
 }
 
 const facturePublique = (f) => ({
-  id: f.id, numero: f.numero, type: f.type, statut: f.statut,
+  id: f.id, numero: f.numero, type: f.type, statut: f.statut, langue: f.langue,
   client: { nom: f.client_nom, entreprise: f.client_entreprise, adresse: f.client_adresse, telephone: f.client_telephone, email: f.client_email, nif: f.client_nif },
   objet: f.objet, dateEmission: isoDate(f.date_emission), dateEcheance: isoDate(f.date_echeance),
   lignes: f.lignes, remise: Number(f.remise), tvaPct: Number(f.tva_pct),
@@ -136,20 +141,22 @@ routesDocumentsAdmin.post('/factures', async (req, res) => {
   const d = valider(schemaFacture, req.body);
   const e = await infosEntreprise();
   const { tvaPct, t, echeance } = valeursFacture(d, e, type);
-  let utilisateurId = null;
+  let utilisateurId = null, langueDoc = d.langue;
   if (d.reservationId) {
-    const { rows: [r] } = await query('SELECT client_id FROM reservations WHERE id = $1', [d.reservationId]);
+    const { rows: [r] } = await query('SELECT r.client_id, u.langue FROM reservations r JOIN utilisateurs u ON u.id = r.client_id WHERE r.id = $1', [d.reservationId]);
     if (!r) throw new ErreurHttp(404, 'Réservation introuvable.');
     utilisateurId = r.client_id;
+    langueDoc ??= r.langue;
   }
+  langueDoc ??= 'fr';
   const id = await transaction(async (c) => {
     const numero = await numeroSuivant(c, type === 'proforma' ? 'PF' : 'FA');
     const { rows: [n] } = await c.query(`INSERT INTO factures (numero, type, client_nom, client_entreprise, client_adresse, client_telephone, client_email, client_nif,
-        utilisateur_id, reservation_id, demande_id, objet, date_emission, date_echeance, lignes, remise, tva_pct, total_ht, montant_tva, total_ttc, conditions, notes, jeton, cree_par)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING id`,
+        utilisateur_id, reservation_id, demande_id, objet, date_emission, date_echeance, lignes, remise, tva_pct, total_ht, montant_tva, total_ttc, conditions, notes, jeton, cree_par, langue)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) RETURNING id`,
     [numero, type, d.clientNom, d.clientEntreprise, d.clientAdresse, d.clientTelephone, d.clientEmail, d.clientNif,
       utilisateurId, d.reservationId || null, d.demandeId || null, d.objet, d.dateEmission || aujourdhui(), echeance,
-      JSON.stringify(d.lignes), d.remise, tvaPct, t.ht, t.tva, t.ttc, d.conditions ?? e.conditions, d.notes, jeton(), req.utilisateur.id]);
+      JSON.stringify(d.lignes), d.remise, tvaPct, t.ht, t.tva, t.ttc, d.conditions ?? (langueDoc === 'en' ? e.conditionsEn : e.conditions), d.notes, jeton(), req.utilisateur.id, langueDoc]);
     return n.id;
   });
   res.status(201).json({ facture: facturePublique(await chargerFacture(id)) });
@@ -166,9 +173,9 @@ routesDocumentsAdmin.put('/factures/:id', async (req, res) => {
   const { tvaPct, t, echeance } = valeursFacture(d, e, 'proforma');
   await query(`UPDATE factures SET client_nom=$2, client_entreprise=$3, client_adresse=$4, client_telephone=$5, client_email=$6, client_nif=$7, objet=$8,
       date_emission=$9, date_echeance=$10, lignes=$11, remise=$12, tva_pct=$13, total_ht=$14, montant_tva=$15, total_ttc=$16, conditions=$17, notes=$18,
-      statut='emise', reponse_nom=NULL, reponse_at=NULL, reponse_ip=NULL, updated_at=now() WHERE id=$1`,
+      langue=coalesce($19, langue), statut='emise', reponse_nom=NULL, reponse_at=NULL, reponse_ip=NULL, updated_at=now() WHERE id=$1`,
   [f.id, d.clientNom, d.clientEntreprise, d.clientAdresse, d.clientTelephone, d.clientEmail, d.clientNif, d.objet,
-    d.dateEmission || isoDate(f.date_emission), echeance, JSON.stringify(d.lignes), d.remise, tvaPct, t.ht, t.tva, t.ttc, d.conditions, d.notes]);
+    d.dateEmission || isoDate(f.date_emission), echeance, JSON.stringify(d.lignes), d.remise, tvaPct, t.ht, t.tva, t.ttc, d.conditions, d.notes, d.langue || null]);
   res.json({ facture: facturePublique(await chargerFacture(f.id)) });
 });
 
@@ -189,9 +196,9 @@ routesDocumentsAdmin.post('/factures/:id/convertir', async (req, res) => {
     if (f.type !== 'proforma' || !['emise', 'acceptee'].includes(f.statut)) throw new ErreurHttp(400, 'Seule une pro forma en cours ou acceptée peut devenir une facture.');
     const numero = await numeroSuivant(c, 'FA');
     const { rows: [n] } = await c.query(`INSERT INTO factures (numero, type, client_nom, client_entreprise, client_adresse, client_telephone, client_email, client_nif,
-        utilisateur_id, reservation_id, demande_id, proforma_id, objet, date_emission, date_echeance, lignes, remise, tva_pct, total_ht, montant_tva, total_ttc, conditions, notes, jeton, cree_par)
+        utilisateur_id, reservation_id, demande_id, proforma_id, objet, date_emission, date_echeance, lignes, remise, tva_pct, total_ht, montant_tva, total_ttc, conditions, notes, jeton, cree_par, langue)
       SELECT $2::text, 'facture', client_nom, client_entreprise, client_adresse, client_telephone, client_email, client_nif,
-        utilisateur_id, reservation_id, demande_id, id, objet, current_date, $3::date, lignes, remise, tva_pct, total_ht, montant_tva, total_ttc, conditions, notes, $4, $5
+        utilisateur_id, reservation_id, demande_id, id, objet, current_date, $3::date, lignes, remise, tva_pct, total_ht, montant_tva, total_ttc, conditions, notes, $4, $5, langue
       FROM factures WHERE id = $1 RETURNING id`,
     [f.id, numero, e.echeanceJours ? plusJours(e.echeanceJours) : null, jeton(), req.utilisateur.id]);
     await c.query(`UPDATE factures SET statut = 'convertie', updated_at = now() WHERE id = $1`, [f.id]);
@@ -252,7 +259,7 @@ const schemaConditions = z.object({
 }).partial();
 
 const protocolePublic = (p) => ({
-  id: p.id, numero: p.numero, modele: p.modele, modeleLibelle: MODELES[p.modele], statut: p.statut,
+  id: p.id, numero: p.numero, modele: p.modele, modeleLibelle: MODELES[p.modele], statut: p.statut, langue: p.langue,
   partenaire: { raisonSociale: p.partenaire_raison_sociale, representant: p.partenaire_representant, fonction: p.partenaire_fonction, adresse: p.partenaire_adresse,
     telephone: p.partenaire_telephone, email: p.partenaire_email, rccm: p.partenaire_rccm, nif: p.partenaire_nif },
   objet: p.objet, contenu: p.contenu, conditions: p.conditions, demandeId: p.demande_id, jeton: p.jeton,
@@ -266,6 +273,8 @@ async function chargerProtocole(id) {
   if (!p) throw new ErreurHttp(404, 'Protocole introuvable.');
   return p;
 }
+/** En anglais, la fonction du représentant est celle saisie en anglais dans les paramètres. */
+const entreprisePour = (e, l) => (l === 'en' ? { ...e, fonction: e.fonctionEn || e.fonction, adresse: t(e.adresse, 'en') } : e);
 const partenaireDe = (d) => ({ raisonSociale: d.partenaireRaisonSociale, representant: d.partenaireRepresentant, fonction: d.partenaireFonction,
   adresse: d.partenaireAdresse, rccm: d.partenaireRccm, nif: d.partenaireNif });
 
@@ -280,17 +289,17 @@ routesDocumentsAdmin.get('/protocoles/:id', async (req, res) => {
 routesDocumentsAdmin.post('/protocoles', async (req, res) => {
   const d = valider(z.object({
     modele: z.enum(Object.keys(MODELES), { error: 'Choisissez un modèle de protocole.' }), ...schemaPartenaire,
-    conditions: schemaConditions.default({}), demandeId: z.coerce.number().int().positive().optional().nullable(),
+    conditions: schemaConditions.default({}), demandeId: z.coerce.number().int().positive().optional().nullable(), langue: langue.default('fr'),
   }), req.body);
   const conditions = { ...conditionsParDefaut(d.modele), ...Object.fromEntries(Object.entries(d.conditions).filter(([, v]) => v !== undefined && v !== null && v !== '')) };
-  const { objet, contenu } = genererProtocole(d.modele, await infosEntreprise(), partenaireDe(d), conditions);
+  const { objet, contenu } = genererProtocole(d.modele, entreprisePour(await infosEntreprise(), d.langue), partenaireDe(d), conditions, d.langue);
   const id = await transaction(async (c) => {
     const numero = await numeroSuivant(c, 'PP', 3);
     const { rows: [n] } = await c.query(`INSERT INTO protocoles (numero, modele, partenaire_raison_sociale, partenaire_representant, partenaire_fonction, partenaire_adresse,
-        partenaire_telephone, partenaire_email, partenaire_rccm, partenaire_nif, objet, contenu, conditions, demande_id, jeton, cree_par)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+        partenaire_telephone, partenaire_email, partenaire_rccm, partenaire_nif, objet, contenu, conditions, demande_id, jeton, cree_par, langue)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
     [numero, d.modele, d.partenaireRaisonSociale, d.partenaireRepresentant, d.partenaireFonction, d.partenaireAdresse, d.partenaireTelephone,
-      d.partenaireEmail, d.partenaireRccm, d.partenaireNif, objet, contenu, JSON.stringify(conditions), d.demandeId || null, jeton(), req.utilisateur.id]);
+      d.partenaireEmail, d.partenaireRccm, d.partenaireNif, objet, contenu, JSON.stringify(conditions), d.demandeId || null, jeton(), req.utilisateur.id, d.langue]);
     return n.id;
   });
   res.status(201).json({ protocole: protocolePublic(await chargerProtocole(id)) });
@@ -302,18 +311,20 @@ routesDocumentsAdmin.put('/protocoles/:id', async (req, res) => {
   if (['accepte', 'annule'].includes(p.statut)) throw new ErreurHttp(400, 'Un protocole accepté ou annulé ne peut plus être modifié.');
   const d = valider(z.object({
     ...schemaPartenaire, objet: texte(5, 300, 'Objet obligatoire.'), contenu: texte(50, 60000, 'Le texte du protocole est trop court.'),
-    conditions: schemaConditions.default({}), regenerer: z.boolean().optional(),
+    conditions: schemaConditions.default({}), regenerer: z.boolean().optional(), langue: langue.optional(),
   }), req.body);
   const conditions = { ...p.conditions, ...Object.fromEntries(Object.entries(d.conditions).filter(([, v]) => v !== undefined)) };
   let { objet, contenu } = d;
-  if (d.regenerer) ({ objet, contenu } = genererProtocole(p.modele, await infosEntreprise(), partenaireDe(d), conditions));
+  const langueDoc = d.langue || p.langue;
+  // Changer de langue suppose un nouveau texte : il est régénéré dans la langue choisie
+  if (d.regenerer || langueDoc !== p.langue) ({ objet, contenu } = genererProtocole(p.modele, entreprisePour(await infosEntreprise(), langueDoc), partenaireDe(d), conditions, langueDoc));
   // Toute modification après envoi repasse le protocole « envoyé » (le partenaire relit la nouvelle version)
   await query(`UPDATE protocoles SET partenaire_raison_sociale=$2, partenaire_representant=$3, partenaire_fonction=$4, partenaire_adresse=$5, partenaire_telephone=$6,
-      partenaire_email=$7, partenaire_rccm=$8, partenaire_nif=$9, objet=$10, contenu=$11, conditions=$12,
+      partenaire_email=$7, partenaire_rccm=$8, partenaire_nif=$9, objet=$10, contenu=$11, conditions=$12, langue=$13,
       statut = CASE WHEN statut = 'refuse' THEN 'envoye' ELSE statut END, reponse_nom=NULL, reponse_fonction=NULL, reponse_commentaire=NULL, reponse_at=NULL, reponse_ip=NULL,
       updated_at=now() WHERE id=$1`,
   [p.id, d.partenaireRaisonSociale, d.partenaireRepresentant, d.partenaireFonction, d.partenaireAdresse, d.partenaireTelephone, d.partenaireEmail,
-    d.partenaireRccm, d.partenaireNif, objet, contenu, JSON.stringify(conditions)]);
+    d.partenaireRccm, d.partenaireNif, objet, contenu, JSON.stringify(conditions), langueDoc]);
   res.json({ protocole: protocolePublic(await chargerProtocole(p.id)) });
 });
 
@@ -321,7 +332,7 @@ routesDocumentsAdmin.post('/protocoles/:id/envoyer', async (req, res) => {
   const p = await chargerProtocole(req.params.id);
   if (!['brouillon', 'envoye', 'refuse'].includes(p.statut)) throw new ErreurHttp(400, 'Ce protocole ne peut plus être envoyé.');
   await query(`UPDATE protocoles SET statut = 'envoye', envoye_at = coalesce(envoye_at, now()), updated_at = now() WHERE id = $1`, [p.id]);
-  res.json({ protocole: protocolePublic(await chargerProtocole(p.id)), lien: lienDocument(p.jeton) });
+  res.json({ protocole: protocolePublic(await chargerProtocole(p.id)), lien: lienDocument(p.jeton, p.langue) });
 });
 
 routesDocumentsAdmin.post('/protocoles/:id/statut', async (req, res) => {
@@ -347,12 +358,16 @@ routesDocumentsAdmin.post('/documents/:genre/:id/sms', async (req, res) => {
   if (genre === 'facture') {
     const f = await chargerFacture(req.params.id);
     tel = normaliserTelephone(saisi || f.client_telephone || '');
-    message = `allbusiness224 : votre ${f.type === 'proforma' ? 'facture pro forma' : 'facture'} ${f.numero} de ${Number(f.total_ttc).toLocaleString('fr-FR')} GNF est disponible : ${lienDocument(f.jeton)}`;
+    message = f.langue === 'en'
+      ? `allbusiness224: your ${f.type === 'proforma' ? 'pro forma invoice' : 'invoice'} ${f.numero} for ${Number(f.total_ttc).toLocaleString('en-GB')} GNF is available: ${lienDocument(f.jeton, 'en')}`
+      : `allbusiness224 : votre ${f.type === 'proforma' ? 'facture pro forma' : 'facture'} ${f.numero} de ${Number(f.total_ttc).toLocaleString('fr-FR')} GNF est disponible : ${lienDocument(f.jeton)}`;
   } else {
     const p = await chargerProtocole(req.params.id);
     if (p.statut === 'brouillon') await query(`UPDATE protocoles SET statut = 'envoye', envoye_at = now(), updated_at = now() WHERE id = $1`, [p.id]);
     tel = normaliserTelephone(saisi || p.partenaire_telephone || '');
-    message = `allbusiness224 : notre proposition de protocole de partenariat ${p.numero} vous attend. Lire et accepter en ligne : ${lienDocument(p.jeton)}`;
+    message = p.langue === 'en'
+      ? `allbusiness224: our partnership agreement proposal ${p.numero} is waiting for you. Read and accept online: ${lienDocument(p.jeton, 'en')}`
+      : `allbusiness224 : notre proposition de protocole de partenariat ${p.numero} vous attend. Lire et accepter en ligne : ${lienDocument(p.jeton)}`;
   }
   if (!tel) throw new ErreurHttp(400, 'Numéro de téléphone du destinataire manquant ou invalide.', { telephone: 'Numéro invalide.' });
   const r = await envoyerSms(tel, message, `document-${genre}`);
@@ -391,27 +406,28 @@ routesDocumentsPublics.get('/:jeton', async (req, res) => {
 
 routesDocumentsPublics.post('/:jeton/reponse', async (req, res) => {
   await limiter(`document-reponse:${req.ip}`, 20, 60);
+  const m = (fr, en) => (langueRequete(req) === 'en' ? en : fr);   // messages dans la langue de la page
   const r = valider(z.object({
     decision: z.enum(['accepter', 'refuser']),
-    nom: texte(2, 160, 'Indiquez votre nom.'),
+    nom: texte(2, 160, m('Indiquez votre nom.', 'Please enter your name.')),
     fonction: texteFacultatif(120),
     commentaire: texteFacultatif(1000),
     lu: z.literal(true, { error: 'Cochez la case « lu et approuvé ».' }).optional(),
   }), req.body);
-  if (r.decision === 'accepter' && r.lu !== true) throw new ErreurHttp(400, 'Cochez la case « lu et approuvé » pour accepter.', { lu: 'Obligatoire.' });
+  if (r.decision === 'accepter' && r.lu !== true) throw new ErreurHttp(400, m('Cochez la case « lu et approuvé » pour accepter.', 'Please tick the “read and approved” box to accept.'), { lu: m('Obligatoire.', 'Required.') });
   const d = await trouverParJeton(req.params.jeton);
-  if (!d) throw new ErreurHttp(404, 'Document introuvable. Vérifiez le lien reçu.');
+  if (!d) throw new ErreurHttp(404, m('Document introuvable. Vérifiez le lien reçu.', 'Document not found. Please check the link you received.'));
   let libelle;
   if (d.genre === 'facture') {
     const f = d.ligne;
-    if (f.type !== 'proforma' || f.statut !== 'emise') throw new ErreurHttp(400, 'Cette offre n’attend plus de réponse. Contactez-nous si besoin.');
-    if (f.date_echeance && isoDate(f.date_echeance) < aujourdhui()) throw new ErreurHttp(400, 'Cette offre a expiré. Contactez-nous pour une offre à jour.');
+    if (f.type !== 'proforma' || f.statut !== 'emise') throw new ErreurHttp(400, m('Cette offre n’attend plus de réponse. Contactez-nous si besoin.', 'This offer no longer awaits a reply. Please contact us if needed.'));
+    if (f.date_echeance && isoDate(f.date_echeance) < aujourdhui()) throw new ErreurHttp(400, m('Cette offre a expiré. Contactez-nous pour une offre à jour.', 'This offer has expired. Please contact us for an updated offer.'));
     await query(`UPDATE factures SET statut = $2, reponse_nom = $3, reponse_at = now(), reponse_ip = $4, updated_at = now() WHERE id = $1`,
       [f.id, r.decision === 'accepter' ? 'acceptee' : 'refusee', r.nom, req.ip]);
     libelle = `pro forma ${f.numero} (${f.client_nom})`;
   } else {
     const p = d.ligne;
-    if (p.statut !== 'envoye') throw new ErreurHttp(400, 'Ce protocole n’attend plus de réponse. Contactez-nous si besoin.');
+    if (p.statut !== 'envoye') throw new ErreurHttp(400, m('Ce protocole n’attend plus de réponse. Contactez-nous si besoin.', 'This agreement no longer awaits a reply. Please contact us if needed.'));
     await query(`UPDATE protocoles SET statut = $2, reponse_nom = $3, reponse_fonction = $4, reponse_commentaire = $5, reponse_at = now(), reponse_ip = $6, updated_at = now() WHERE id = $1`,
       [p.id, r.decision === 'accepter' ? 'accepte' : 'refuse', r.nom, r.fonction, r.commentaire, req.ip]);
     libelle = `protocole ${p.numero} (${p.partenaire_raison_sociale})`;

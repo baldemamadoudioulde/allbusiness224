@@ -134,13 +134,20 @@
       const motif = prompt('Motif de l’annulation (envoyé au client par SMS) :');
       if (motif) executer(() => A.annuler(id, motif), 'Réservation annulée.')(b);
     });
-    const preRemplir = () => ({
-      client: { nom: `${r.client.prenom} ${r.client.nom}`, entreprise: r.client.entreprise || '', telephone: r.client.telephone, email: r.client.email || '' },
-      reservationId: r.id,
-      objet: `Location ${r.vehicule.marque} ${r.vehicule.modele} du ${dateSimple(r.debut)} au ${dateSimple(r.fin)} (réservation ${r.reference})`,
-      lignes: [...r.detailPrix.map((l) => ({ designation: l.libelle, quantite: 1, unite: '', prixUnitaire: l.montant })),
-        ...(r.fraisSupplementaires ? [{ designation: 'Frais constatés au retour', quantite: 1, unite: '', prixUnitaire: r.fraisSupplementaires }] : [])],
-    });
+    // Document dans la langue du client : objet et désignations traduits pour un client anglophone
+    const preRemplir = () => {
+      const en = r.client.langue === 'en', tr = (x) => (en ? enAnglais(x) : x);
+      const dateEn = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'UTC' });
+      return {
+        langue: en ? 'en' : 'fr',
+        client: { nom: `${r.client.prenom} ${r.client.nom}`, entreprise: r.client.entreprise || '', telephone: r.client.telephone, email: r.client.email || '' },
+        reservationId: r.id,
+        objet: en ? `${r.vehicule.marque} ${r.vehicule.modele} rental from ${dateEn(r.debut)} to ${dateEn(r.fin)} (booking ${r.reference})`
+          : `Location ${r.vehicule.marque} ${r.vehicule.modele} du ${dateSimple(r.debut)} au ${dateSimple(r.fin)} (réservation ${r.reference})`,
+        lignes: [...r.detailPrix.map((l) => ({ designation: tr(l.libelle), quantite: 1, unite: '', prixUnitaire: l.montant })),
+          ...(r.fraisSupplementaires ? [{ designation: en ? 'Charges recorded on return' : 'Frais constatés au retour', quantite: 1, unite: '', prixUnitaire: r.fraisSupplementaires }] : [])],
+      };
+    };
     if (r.statut !== 'annulee') {
       bouton(`${icone('liste')} Pro forma`, 'btn-contour', () => formulaireFacture('proforma', preRemplir()));
       bouton(`${icone('liste')} Facture`, 'btn-contour', () => formulaireFacture('facture', preRemplir()));
@@ -386,12 +393,14 @@
         <p class="petit texte-gris mb-0">Les visiteurs étrangers peuvent afficher l’équivalent des prix dans leur devise ; la location se paie toujours en GNF. Mettez ces taux à jour régulièrement.</p></div>
       <div class="carte-admin"><h2>Identité de l’entreprise (factures et protocoles)</h2><div class="double">
         ${champ('entreprise.raison_sociale', 'Raison sociale')}${champ('entreprise.representant', 'Représentant légal', 'Signataire des protocoles')}
-        ${champ('entreprise.fonction', 'Fonction du représentant')}${champ('entreprise.rccm', 'RCCM', 'Imprimé sur les factures et protocoles')}
+        ${champ('entreprise.fonction', 'Fonction du représentant')}${champ('entreprise.fonction_en', 'Fonction du représentant, en anglais', 'Documents en anglais, ex. Managing Director')}
+        ${champ('entreprise.rccm', 'RCCM', 'Imprimé sur les factures et protocoles')}
         ${champ('entreprise.nif', 'NIF')}</div>
         <p class="petit texte-gris">L’adresse, le téléphone, l’e-mail et les coordonnées de paiement repris sur les documents sont ceux des cartes ci-dessus.</p>
         <h3>Factures</h3><div class="triple">
         ${champ('facture.tva_pct', 'TVA (%)', '0 si vos prix sont nets de TVA ; 18 pour la TVA guinéenne', 'number')}${champ('facture.validite_jours', 'Validité des pro forma (jours)', '', 'number')}${champ('facture.echeance_jours', 'Échéance des factures (jours)', '', 'number')}</div>
-        <div class="champ"><label>Conditions de paiement par défaut</label><textarea class="saisie" name="facture.conditions" rows="2">${echapper(p['facture.conditions'])}</textarea></div></div>
+        <div class="champ"><label>Conditions de paiement par défaut</label><textarea class="saisie" name="facture.conditions" rows="2">${echapper(p['facture.conditions'])}</textarea></div>
+        <div class="champ"><label>Conditions de paiement par défaut, en anglais</label><textarea class="saisie" name="facture.conditions_en" rows="2">${echapper(p['facture.conditions_en'])}</textarea></div></div>
       <div class="carte-admin"><h2>SMS (Nimba SMS)</h2><div class="double">
         <div class="champ"><label>Mode</label><select class="saisie" name="sms.mode">${[['production', 'Envoi réel'], ['test', 'Test (tout vers le numéro de test)'], ['desactive', 'Désactivé']].map(([k, l]) => `<option value="${k}" ${p['sms.mode'] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         ${champ('sms.numero_test', 'Numéro de test')}${champ('sms.expediteur', 'Nom d’expéditeur')}${champ('sms.service_id', 'Service ID')}${champ('sms.secret', 'Secret', 'Laisser tel quel pour ne pas le changer', 'password')}
@@ -415,18 +424,24 @@
   /* ---------- Documents : partage commun (factures et protocoles) ---------- */
   let reglagesDocs = null;   // identité de l'entreprise, TVA, modèles : rechargés après un changement de paramètres
   const reglages = async () => (reglagesDocs ??= await A.reglagesDocuments());
-  const lienDoc = (jeton) => `${location.origin}/document.html?d=${encodeURIComponent(jeton)}`;
+  const lienDoc = (jeton, langue) => `${location.origin}${langue === 'en' ? '/en' : ''}/document.html?d=${encodeURIComponent(jeton)}`;
+  const LANGUES_DOC = { fr: 'Français', en: 'English (anglais)' };
+  const badgeLangue = (l) => (l === 'en' ? ' <span class="badge gris" title="Document en anglais">EN</span>' : '');
+  /** Traduction d'un libellé du site (catalogue i18n.js), pour préremplir un document en anglais. */
+  const enAnglais = (texte) => (window.AB_I18N ? AB_I18N.traduire(texte, 'en', true) : texte);
+  const champLangue = (val) => `<div class="champ"><label>Langue du document</label><select class="saisie" name="langue">${Object.entries(LANGUES_DOC).map(([k, l]) => `<option value="${k}" ${val === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="aide">Celle du destinataire : document, lien, SMS et formulaire d’acceptation dans cette langue.</span></div>`;
   const MODES_REGLEMENT = { especes: 'Espèces', orange_money: 'Orange Money', mtn_momo: 'MTN MoMo', virement: 'Virement bancaire', carte: 'Carte bancaire', cheque: 'Chèque' };
   /** Bloc « Envoyer au destinataire » : lien, WhatsApp, SMS, e-mail. */
-  function blocPartage(corps, { genre, id, jeton, telephone, email, sujet, message, apresSms }) {
-    const lien = lienDoc(jeton), texte = `${message}\n${lien}`;
+  function blocPartage(corps, { genre, id, jeton, langue, telephone, email, sujet, message, apresSms }) {
+    const lien = lienDoc(jeton, langue), texte = `${message}\n${lien}`;
+    const corpsMail = langue === 'en' ? `Dear Sir or Madam,\n\n${message}\n${lien}\n\nKind regards,\nallbusiness224` : `Bonjour,\n\n${message}\n${lien}\n\nCordialement,\nallbusiness224`;
     const zone = corps.querySelector('[data-partage]');
-    zone.innerHTML = `<h3>${icone('message')} Envoyer au destinataire</h3>
+    zone.innerHTML = `<h3>${icone('message')} Envoyer au destinataire${langue === 'en' ? ' <span class="badge gris">en anglais</span>' : ''}</h3>
       <div class="partage-lien"><input class="saisie" readonly value="${echapper(lien)}" aria-label="Lien du document"><button type="button" class="btn btn-contour btn-petit" data-copier>Copier le lien</button></div>
       <div class="flex mt-1">
         <a class="btn btn-petit btn-whatsapp" href="${telephone ? UI.waLien(telephone, texte) : 'https://wa.me/?text=' + encodeURIComponent(texte)}" target="_blank" rel="noopener">${icone('whatsapp')} WhatsApp</a>
         <button type="button" class="btn btn-petit btn-contour" data-sms>${icone('sms')} SMS</button>
-        <a class="btn btn-petit btn-contour" href="mailto:${echapper(email || '')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(`Bonjour,\n\n${message}\n${lien}\n\nCordialement,\nallbusiness224`)}">${icone('mail')} E-mail</a>
+        <a class="btn btn-petit btn-contour" href="mailto:${echapper(email || '')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corpsMail)}">${icone('mail')} E-mail</a>
         <a class="btn btn-petit btn-contour" href="${echapper(lien)}" target="_blank" rel="noopener">${icone('imprimer')} Aperçu / PDF</a>
       </div>`;
     zone.querySelector('[data-copier]').addEventListener('click', async () => {
@@ -474,7 +489,7 @@
         <div class="kpi"><span>Reste à encaisser</span><b style="font-size:1.25rem">${gnf(Number(k.reste_a_encaisser))}</b></div>
         <div class="kpi"><span>Encaissé ce mois</span><b style="font-size:1.25rem">${gnf(Number(k.encaisse_mois))}</b></div>`;
       document.getElementById('liste-factures').innerHTML = fs.length ? `<div class="tableau-wrap"><table class="tableau"><thead><tr><th>Numéro</th><th>Client</th><th>Objet</th><th>Date</th><th class="num">Montant TTC</th><th>État</th></tr></thead><tbody>${fs.map((f) => `
-        <tr class="cliquable" data-facture="${f.id}"><td><b>${echapper(f.numero)}</b><br><span class="badge ${f.type === 'proforma' ? 'bleu' : 'or'}">${libType(f.type)}</span></td>
+        <tr class="cliquable" data-facture="${f.id}"><td><b>${echapper(f.numero)}</b>${badgeLangue(f.langue)}<br><span class="badge ${f.type === 'proforma' ? 'bleu' : 'or'}">${libType(f.type)}</span></td>
         <td>${echapper(f.client.nom)}${f.client.entreprise && f.client.entreprise !== f.client.nom ? `<br><span class="petit texte-gris">${echapper(f.client.entreprise)}</span>` : ''}</td>
         <td class="petit">${echapper(f.objet || f.lignes[0]?.designation || '')}</td>
         <td>${dateSimple(f.dateEmission)}${f.dateEcheance ? `<br><span class="petit texte-gris">${f.type === 'proforma' ? 'valable au' : 'échéance'} ${dateSimple(f.dateEcheance)}</span>` : ''}</td>
@@ -492,7 +507,7 @@
     const corps = ouvrirPanneau('Facture', '<div class="chargement"></div>');
     panneau.classList.add('large');
     const { facture: f } = await A.facture(id);
-    document.getElementById('panneau-titre').innerHTML = `${libType(f.type)} ${echapper(f.numero)} ${badgeFacture(f)}`;
+    document.getElementById('panneau-titre').innerHTML = `${libType(f.type)} ${echapper(f.numero)} ${badgeFacture(f)}${badgeLangue(f.langue)}`;
     const reste = f.totalTtc - f.montantPaye;
     corps.innerHTML = `
       <div id="actions-facture" class="flex mb-1"></div>
@@ -523,9 +538,14 @@
     corps.querySelector('[data-resa]')?.addEventListener('click', (e) => { e.preventDefault(); detailResa(f.reservationId); });
     corps.querySelector('[data-facture-lien]')?.addEventListener('click', (e) => { e.preventDefault(); detailFacture(f.proformaId); });
     if (f.statut !== 'annulee') blocPartage(corps, {
-      genre: 'facture', id: f.id, jeton: f.jeton, telephone: f.client.telephone, email: f.client.email,
-      sujet: `${f.type === 'proforma' ? 'Facture pro forma' : 'Facture'} ${f.numero} – allbusiness224`,
-      message: f.type === 'proforma' ? `Veuillez trouver notre offre (facture pro forma ${f.numero}) d'un montant de ${gnf(f.totalTtc)}. Vous pouvez l'accepter en ligne :` : `Veuillez trouver votre facture ${f.numero} d'un montant de ${gnf(f.totalTtc)} :`,
+      genre: 'facture', id: f.id, jeton: f.jeton, langue: f.langue, telephone: f.client.telephone, email: f.client.email,
+      ...(f.langue === 'en' ? {
+        sujet: `${f.type === 'proforma' ? 'Pro forma invoice' : 'Invoice'} ${f.numero} – allbusiness224`,
+        message: f.type === 'proforma' ? `Please find our offer (pro forma invoice ${f.numero}) for ${nombre(f.totalTtc).replace(/ /g, ',')} GNF. You can accept it online:` : `Please find your invoice ${f.numero} for ${nombre(f.totalTtc).replace(/ /g, ',')} GNF:`,
+      } : {
+        sujet: `${f.type === 'proforma' ? 'Facture pro forma' : 'Facture'} ${f.numero} – allbusiness224`,
+        message: f.type === 'proforma' ? `Veuillez trouver notre offre (facture pro forma ${f.numero}) d'un montant de ${gnf(f.totalTtc)}. Vous pouvez l'accepter en ligne :` : `Veuillez trouver votre facture ${f.numero} d'un montant de ${gnf(f.totalTtc)} :`,
+      }),
     });
     const actions = corps.querySelector('#actions-facture');
     const bouton = (lib, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = `btn btn-petit ${cls}`; b.innerHTML = lib; b.addEventListener('click', () => fn(b)); actions.append(b); };
@@ -580,6 +600,7 @@
       <div class="double">${ch('clientTelephone', 'Téléphone', c.telephone, 'type="tel"')}${ch('clientEmail', 'E-mail', c.email, 'type="email"')}</div>
       <div class="double">${ch('clientAdresse', 'Adresse', c.adresse)}${ch('clientNif', 'NIF du client', c.nif)}</div>
       <h3 class="mt-1">Document</h3>
+      ${champLangue(init.langue || 'fr')}
       ${ch('objet', 'Objet', init.objet, 'placeholder="ex. Mise à disposition de 3 Toyota Hilux avec chauffeur – mission Boké"')}
       <div class="double">${ch('dateEmission', 'Date', init.dateEmission || new Date().toISOString().slice(0, 10), 'type="date"')}
         ${ch('dateEcheance', type === 'proforma' ? 'Offre valable jusqu’au' : 'Date d’échéance', init.dateEcheance || plus(type === 'proforma' ? e.validiteJours : e.echeanceJours), 'type="date"')}</div>
@@ -589,7 +610,7 @@
       <div class="double mt-1">${ch('remise', 'Remise globale (GNF)', init.remise || 0, 'type="number" min="0"')}${ch('tvaPct', 'TVA (%)', init.tvaPct ?? e.tvaPct, 'type="number" min="0" max="100" step="0.01"')}</div>
       <ul class="lignes-prix" id="totaux"></ul>
       <div class="total-prix"><span>Total TTC</span><b id="total-ttc">—</b></div>
-      <div class="champ mt-1"><label>Conditions (visibles par le client)</label><textarea class="saisie" name="conditions" rows="3">${echapper(init.conditions ?? e.conditions ?? '')}</textarea></div>
+      <div class="champ mt-1"><label>Conditions (visibles par le client)</label><textarea class="saisie" name="conditions" rows="3">${echapper(init.conditions ?? ((init.langue === 'en' ? e.conditionsEn : e.conditions) || ''))}</textarea></div>
       <div class="champ"><label>Note interne (jamais visible par le client)</label><textarea class="saisie" name="notes" rows="2">${echapper(init.notes || '')}</textarea></div>
       <button class="btn btn-principal btn-bloc" type="submit">${modif ? 'Enregistrer les modifications' : type === 'proforma' ? 'Créer la pro forma' : 'Créer la facture'}</button></form>`;
     const f = corps.querySelector('form'), zone = corps.querySelector('#lignes');
@@ -613,6 +634,11 @@
     zone.addEventListener('click', (ev) => { const b = ev.target.closest('[data-suppr]'); if (b && zone.children.length > 1) { b.parentElement.remove(); recalculer(); } });
     corps.querySelector('#ajout-ligne').addEventListener('click', () => { zone.insertAdjacentHTML('beforeend', ligneHtml({ designation: '', quantite: 1, unite: 'jour', prixUnitaire: 0 })); zone.lastElementChild.querySelector('input').focus(); recalculer(); });
     recalculer();
+    // Changement de langue : les conditions par défaut suivent (si elles n'ont pas été modifiées)
+    f.langue.addEventListener('change', () => {
+      const [avant, apres] = f.langue.value === 'en' ? [e.conditions, e.conditionsEn] : [e.conditionsEn, e.conditions];
+      if (f.conditions.value.trim() === (avant || '').trim()) f.conditions.value = apres || '';
+    });
     f.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const v = Object.fromEntries(new FormData(f));
@@ -621,7 +647,7 @@
         type, clientNom: v.clientNom, clientEntreprise: vide(v.clientEntreprise), clientTelephone: vide(v.clientTelephone), clientEmail: vide(v.clientEmail),
         clientAdresse: vide(v.clientAdresse), clientNif: vide(v.clientNif), objet: vide(v.objet), dateEmission: vide(v.dateEmission), dateEcheance: vide(v.dateEcheance),
         lignes: lire().filter((l) => l.designation), remise: Number(v.remise) || 0, tvaPct: Number(v.tvaPct) || 0,
-        conditions: vide(v.conditions), notes: vide(v.notes), reservationId: init.reservationId || null, demandeId: init.demandeId || null,
+        conditions: vide(v.conditions), notes: vide(v.notes), reservationId: init.reservationId || null, demandeId: init.demandeId || null, langue: v.langue,
       };
       if (!donnees.lignes.length) { notifier('Ajoutez au moins une prestation.', 'erreur'); return; }
       occupe(ev.submitter, async () => {
@@ -643,7 +669,7 @@
     const ps = await A.protocoles();
     contenu.innerHTML = entete('Partenariats', `<button class="btn btn-principal btn-petit" id="nouveau-protocole">${icone('plus')} Nouveau protocole</button>`) + `
       <div class="carte-admin">${ps.length ? `<div class="tableau-wrap"><table class="tableau"><thead><tr><th>Numéro</th><th>Partenaire</th><th>Type de partenariat</th><th>Date</th><th>État</th></tr></thead><tbody>${ps.map((p) => `
-        <tr class="cliquable" data-protocole="${p.id}"><td><b>${echapper(p.numero)}</b></td>
+        <tr class="cliquable" data-protocole="${p.id}"><td><b>${echapper(p.numero)}</b>${badgeLangue(p.langue)}</td>
         <td>${echapper(p.partenaire.raisonSociale)}<br><span class="petit texte-gris">${echapper(p.partenaire.representant)}${p.partenaire.fonction ? `, ${echapper(p.partenaire.fonction)}` : ''}</span></td>
         <td class="petit">${echapper(p.modeleLibelle.split(' (')[0])}</td>
         <td>${dateSimple(p.createdAt)}${p.reponse ? `<br><span class="petit texte-gris">réponse le ${dateSimple(p.reponse.date)}</span>` : ''}</td>
@@ -684,7 +710,8 @@
   async function formulaireProtocole(init = {}) {
     const { modeles, conditionsParDefaut } = await reglages();
     const corps = ouvrirPanneau('Nouveau protocole de partenariat', `<form novalidate>
-      <div class="champ"><label>Type de partenariat</label><select class="saisie" name="modele">${Object.entries(modeles).map(([k, l]) => `<option value="${k}" ${init.modele === k ? 'selected' : ''}>${echapper(l)}</option>`).join('')}</select></div>
+      <div class="double"><div class="champ"><label>Type de partenariat</label><select class="saisie" name="modele">${Object.entries(modeles).map(([k, l]) => `<option value="${k}" ${init.modele === k ? 'selected' : ''}>${echapper(l)}</option>`).join('')}</select></div>
+      ${champLangue(init.langue || 'fr')}</div>
       <h3 class="mt-1">Partenaire</h3>${champsPartenaire(init.partenaire)}
       <h3 class="mt-1">Conditions</h3><div id="conditions"></div>
       <p class="petit texte-gris">Le texte complet est généré à partir de ces informations. Vous pourrez le relire et le modifier librement avant de l’envoyer.</p>
@@ -706,7 +733,7 @@
     const corps = ouvrirPanneau('Protocole', '<div class="chargement"></div>');
     panneau.classList.add('large');
     const { protocole: p } = await A.protocole(id);
-    document.getElementById('panneau-titre').innerHTML = `${echapper(p.numero)} ${badgeProtocole(p)}`;
+    document.getElementById('panneau-titre').innerHTML = `${echapper(p.numero)} ${badgeProtocole(p)}${badgeLangue(p.langue)}`;
     const modifiable = !['accepte', 'annule'].includes(p.statut);
     corps.innerHTML = `
       <div id="actions-protocole" class="flex mb-1"></div>
@@ -716,6 +743,7 @@
       <p class="petit texte-gris">${echapper(p.modeleLibelle)} · créé le ${dateHeure(p.createdAt)}${p.creePar ? ` par ${echapper(p.creePar)}` : ''}${p.envoyeAt ? ` · envoyé le ${dateHeure(p.envoyeAt)}` : ''}${p.consulteAt ? ` · ouvert par le partenaire le ${dateHeure(p.consulteAt)}` : ''}</p>
       ${!['annule', 'brouillon'].includes(p.statut) ? '<div class="carte-admin" data-partage></div>' : ''}
       <form novalidate id="f-protocole">
+        ${champLangue(p.langue)}
         <h3 class="mt-1">Partenaire</h3>${champsPartenaire(p.partenaire)}
         <h3 class="mt-1">Conditions</h3>${champsConditions(p.modele, p.conditions)}
         <div class="champ"><label>Objet</label><input class="saisie" name="objet" value="${echapper(p.objet)}"></div>
@@ -726,14 +754,20 @@
     const f = corps.querySelector('#f-protocole');
     if (!modifiable) f.querySelectorAll('input, textarea, select').forEach((i) => { i.disabled = true; });
     if (!['annule', 'brouillon'].includes(p.statut)) blocPartage(corps, {
-      genre: 'protocole', id: p.id, jeton: p.jeton, telephone: p.partenaire.telephone, email: p.partenaire.email,
-      sujet: `Proposition de partenariat ${p.numero} – allbusiness224`,
-      message: `Nous avons le plaisir de vous proposer un protocole de partenariat (${p.numero}). Vous pouvez le lire et l'accepter en ligne :`,
+      genre: 'protocole', id: p.id, jeton: p.jeton, langue: p.langue, telephone: p.partenaire.telephone, email: p.partenaire.email,
+      ...(p.langue === 'en' ? {
+        sujet: `Partnership proposal ${p.numero} – allbusiness224`,
+        message: `We are pleased to propose a partnership agreement (${p.numero}). You can read and accept it online:`,
+      } : {
+        sujet: `Proposition de partenariat ${p.numero} – allbusiness224`,
+        message: `Nous avons le plaisir de vous proposer un protocole de partenariat (${p.numero}). Vous pouvez le lire et l'accepter en ligne :`,
+      }),
     });
     const enregistrer = (regenerer) => async (e) => {
       e.preventDefault();
-      if (regenerer && !confirm('Remplacer le texte actuel par un texte généré à partir du modèle et des informations ci-dessus ? Vos modifications manuelles du texte seront perdues.')) return;
       const d = lireProtocole(f);
+      const changeLangue = d.langue !== p.langue;
+      if ((regenerer || changeLangue) && !confirm(changeLangue ? `Passer le protocole en ${d.langue === 'en' ? 'anglais' : 'français'} ? Le texte sera régénéré dans cette langue ; vos modifications manuelles du texte seront perdues.` : 'Remplacer le texte actuel par un texte généré à partir du modèle et des informations ci-dessus ? Vos modifications manuelles du texte seront perdues.')) return;
       occupe(regenerer ? e.currentTarget : e.submitter, async () => {
         try { await A.majProtocole(id, { ...d, regenerer }); notifier(regenerer ? 'Texte régénéré.' : 'Protocole enregistré.', 'succes'); await detailProtocole(id); if (location.hash === '#protocoles') protocoles(); } catch (err) { afficherErreurs(f, err); }
       });
