@@ -10,10 +10,14 @@ const { creerApp } = await import('../server/app.js');
 const { query, fermer } = await import('../server/db.js');
 const { definirEnvoyeur } = await import('../server/lib/sms.js');
 const { calculerDevis, nbJours } = await import('../server/lib/tarifs.js');
+const { definirEnvoyeurPush } = await import('../server/lib/push.js');
+const { envoyerRappels } = await import('../server/lib/rappels.js');
 
 const app = creerApp();
 const smsEnvoyes = [];
 definirEnvoyeur(async ({ numero, message }) => { smsEnvoyes.push({ numero, message }); return 'ref-test'; });
+const pushEnvoyes = [];
+definirEnvoyeurPush(async (a, n) => { pushEnvoyes.push({ adresse: a.adresse, canal: a.canal, ...n }); return a.adresse.includes('perime') ? 'perime' : 'ok'; });
 
 function agent() {
   const a = request.agent(app);
@@ -22,6 +26,7 @@ function agent() {
     post: (u, corps, entetes = {}) => a.post(u).set('X-AB224', '1').set(entetes).send(corps),
     patch: (u, corps) => a.patch(u).set('X-AB224', '1').send(corps),
     put: (u, corps) => a.put(u).set('X-AB224', '1').send(corps),
+    del: (u, corps) => a.delete(u).set('X-AB224', '1').send(corps),
   };
 }
 async function connecte(identifiant) {
@@ -442,4 +447,76 @@ test('export PDF des factures et protocoles', async () => {
   const pdfP = await admin.get(`/api/documents/${p.jeton}/pdf`);
   assert.equal(pdfP.status, 200);
   assert.match(pdfP.headers['content-disposition'], /PP-\d{4}-\d{3}-protocole\.pdf/);
+});
+
+test('notifications push : abonnements, réservations, rappels, appareils périmés', async () => {
+  const cle = await request(app).get('/api/push/cle');
+  assert.equal(cle.status, 200);
+  assert.match(cle.body.cle, /^[A-Za-z0-9_-]{80,}$/, 'clé VAPID publique');
+  assert.equal((await request(app).get('/api/push/cle')).body.cle, cle.body.cle, 'clé stable');
+  assert.equal((await agent().post('/api/push/abonnements', { canal: 'fcm', jeton: 'x'.repeat(40) })).status, 401);
+
+  const client = await connecte('620112233');
+  const web = { canal: 'web', abonnement: { endpoint: 'https://fcm.googleapis.com/fcm/send/client-web-123', keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } } };
+  const pirate = { ...web, abonnement: { ...web.abonnement, endpoint: 'https://169.254.169.254/latest/meta-data' } };
+  assert.equal((await client.post('/api/push/abonnements', pirate)).status, 400, 'service de notification inconnu refusé');
+  assert.equal((await client.post('/api/push/abonnements', web)).status, 201);
+  assert.equal((await client.post('/api/push/abonnements', web)).status, 201, 'réabonnement sans doublon');
+  // Application Android en anglais
+  assert.equal((await client.post('/api/push/abonnements', { canal: 'fcm', jeton: 'jeton-android-client-anglais-0001' }, { 'X-AB224-Langue': 'en' })).status, 201);
+  assert.equal((await client.get('/api/push/etat')).body.appareils, 2);
+
+  const agentAg = await connecte('620000002');
+  await agentAg.post('/api/push/abonnements', { canal: 'apns', jeton: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4' });
+  await agentAg.post('/api/push/abonnements', { canal: 'fcm', jeton: 'jeton-perime-equipe-000000000' });
+
+  // Nouvelle réservation → l'équipe est prévenue ; l'appareil périmé est supprimé
+  pushEnvoyes.length = 0;
+  const cree = await client.post('/api/reservations', reservation({ vehiculeId: idHilux, debut: dans(90), fin: dans(93) }));
+  assert.equal(cree.status, 201, JSON.stringify(cree.body));
+  const { reference } = cree.body;
+  const equipe = pushEnvoyes.filter((p) => p.tag === `equipe-${reference}`);
+  assert.equal(equipe.length, 2);
+  assert.match(equipe[0].titre, new RegExp(`Nouvelle réservation ${reference}`));
+  assert.equal(equipe[0].url, '/admin.html#reservations');
+  assert.equal((await query(`SELECT count(*)::int AS n FROM abonnements_push WHERE adresse LIKE 'jeton-perime%'`)).rows[0].n, 0, 'appareil périmé retiré');
+
+  // Confirmation → le client est prévenu, dans la langue de chaque appareil
+  const { rows: [{ id }] } = await query('SELECT id FROM reservations WHERE reference = $1', [reference]);
+  pushEnvoyes.length = 0;
+  assert.equal((await agentAg.post(`/api/admin/reservations/${id}/confirmer`)).status, 200);
+  const fr = pushEnvoyes.find((p) => p.canal === 'web'), en = pushEnvoyes.find((p) => p.canal === 'fcm');
+  assert.equal(fr.titre, `Réservation ${reference} confirmée`);
+  assert.equal(fr.url, `/reservation.html?ref=${reference}`);
+  assert.equal(en.titre, `Booking ${reference} confirmed`);
+  assert.equal(en.url, `/en/reservation.html?ref=${reference}`);
+
+  // Paiement reçu
+  pushEnvoyes.length = 0;
+  await agentAg.post(`/api/admin/reservations/${id}/paiement`, { statut: 'paye' });
+  assert.ok(pushEnvoyes.some((p) => p.titre === 'Paiement reçu'));
+
+  // Rappel la veille du départ : une seule fois
+  // (sur un véhicule libre ces jours-là, pour respecter l'interdiction de double réservation)
+  await query(`UPDATE reservations SET debut = date_trunc('hour', now()) + interval '18 hours', fin = date_trunc('hour', now()) + interval '20 hours',
+    vehicule_id = (SELECT v.id FROM vehicules v WHERE NOT EXISTS (SELECT 1 FROM reservations x WHERE x.vehicule_id = v.id AND x.id <> $1
+      AND x.statut IN ('en_attente', 'confirmee', 'en_cours') AND x.debut < now() + interval '2 days' AND x.fin > now()) LIMIT 1) WHERE id = $1`, [id]);
+  pushEnvoyes.length = 0;
+  const r1 = await envoyerRappels();
+  assert.equal(r1.departs, 1);
+  assert.ok(pushEnvoyes.some((p) => p.titre === 'Votre location approche' && p.tag === `rappel-${reference}`));
+  assert.equal((await envoyerRappels()).departs, 0, 'pas de second rappel');
+
+  // Notification d'essai et journal de l'administration
+  assert.equal((await client.post('/api/push/essai')).status, 200);
+  const admin = await connecte('620000001');
+  const j = await admin.get('/api/admin/push');
+  assert.equal(j.status, 200);
+  assert.equal(j.body.appareils.clients, 2);
+  assert.ok(j.body.journal.some((l) => l.motif === 'confirmation' && l.reussis === 2));
+  assert.equal((await agentAg.get('/api/admin/push')).status, 403);
+
+  // Désabonnement (et à la déconnexion, côté navigateur)
+  assert.equal((await client.del('/api/push/abonnements', { adresse: web.abonnement.endpoint })).status, 200);
+  assert.equal((await client.get('/api/push/etat')).body.appareils, 1);
 });

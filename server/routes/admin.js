@@ -10,6 +10,8 @@ import { parametres, enregistrerParametres, clesParametres } from '../lib/parame
 import { SELECT_VEHICULE, SELECT_RESERVATION, vehiculeInterne, reservationPublique, journaliser, STATUTS_ACTIFS } from '../lib/flotte.js';
 import { deposerPhoto } from '../lib/stockage.js';
 import { envoyerSms } from '../lib/sms.js';
+import { notifier, canauxPush } from '../lib/push.js';
+import { PUSH } from '../lib/push-textes.js';
 import { SMS } from '../lib/sms-textes.js';
 import { hacher, politique } from '../lib/mots-de-passe.js';
 
@@ -103,29 +105,36 @@ routesAdmin.post('/reservations/:id/confirmer', async (req, res) => {
   const { rows: [a] } = await query('SELECT nom, adresse FROM agences WHERE id = $1', [r.agence_depart_id]);
   const cl = await clientResa(r);
   await envoyerSms(cl.telephone, SMS.confirmation({ reference: r.reference, debut: r.debut, agence: a.nom, adresse: a.adresse, avecChauffeur: r.avec_chauffeur }, cl.langue), 'confirmation');
+  await notifier(r.client_id, PUSH.confirmee({ reference: r.reference, debut: r.debut, agence: a.nom, avecChauffeur: r.avec_chauffeur }), 'confirmation');
   res.json({ ok: true });
 });
 
 routesAdmin.post('/reservations/:id/paiement', async (req, res) => {
   const d = valider(z.object({ statut: z.enum(['paye', 'non_paye', 'rembourse']), reference: texteFacultatif(60), mode: z.enum(['agence', 'orange_money', 'mtn_momo', 'virement']).optional() }), req.body);
-  await transition(req, ['en_attente', 'confirmee', 'en_cours', 'terminee', 'annulee'], async (c, r) => {
+  const rp = await transition(req, ['en_attente', 'confirmee', 'en_cours', 'terminee', 'annulee'], async (c, r) => {
     if (d.statut === 'rembourse' && r.paiement_statut !== 'paye') throw new ErreurHttp(400, 'Seule une réservation payée peut être remboursée.');
     await c.query(`UPDATE reservations SET paiement_statut = $2, paiement_reference = coalesce($3, paiement_reference), mode_paiement = coalesce($4, mode_paiement), updated_at = now() WHERE id = $1`,
       [r.id, d.statut, d.reference, d.mode ?? null]);
     await journaliser(c, r.id, req.utilisateur.id, 'paiement', { paye: 'Paiement reçu', non_paye: 'Paiement non reçu', rembourse: 'Remboursement effectué' }[d.statut] + (d.reference ? ` (réf. ${d.reference})` : ''));
+    return r;
   });
+  // Le client est prévenu quand son paiement est reçu ou remboursé (pas d'un retour à « non payé »)
+  if (d.statut !== 'non_paye' && rp.paiement_statut !== d.statut) await notifier(rp.client_id, PUSH.paiement({ reference: rp.reference, statut: d.statut }), 'paiement');
   res.json({ ok: true });
 });
 
 routesAdmin.post('/reservations/:id/remise', async (req, res) => {
   const d = valider(z.object({ km: z.coerce.number().int().min(0).max(2_000_000), carburant: z.coerce.number().int().min(0).max(8) }), req.body);
-  await transition(req, ['confirmee'], async (c, r) => {
+  const rr = await transition(req, ['confirmee'], async (c, r) => {
     const { rows: [v] } = await c.query('SELECT kilometrage FROM vehicules WHERE id = $1', [r.vehicule_id]);
     if (d.km < v.kilometrage) throw new ErreurHttp(400, `Le compteur ne peut pas être inférieur au dernier relevé (${v.kilometrage.toLocaleString('fr-FR')} km).`, { km: 'Relevé incohérent.' });
     await c.query(`UPDATE reservations SET statut = 'en_cours', km_depart = $2, carburant_depart = $3, remise_at = now(), updated_at = now() WHERE id = $1`, [r.id, d.km, d.carburant]);
     await c.query('UPDATE vehicules SET kilometrage = $2 WHERE id = $1', [r.vehicule_id, d.km]);
     await journaliser(c, r.id, req.utilisateur.id, 'remise', `Clés remises : ${d.km} km, carburant ${d.carburant}/8`);
+    return r;
   });
+  const { rows: [ar] } = await query('SELECT nom FROM agences WHERE id = $1', [rr.agence_retour_id]);
+  await notifier(rr.client_id, PUSH.remise({ reference: rr.reference, fin: rr.fin, agenceRetour: ar.nom }), 'remise');
   res.json({ ok: true });
 });
 
@@ -146,8 +155,10 @@ routesAdmin.post('/reservations/:id/retour', async (req, res) => {
       note_interne = concat_ws(E'\n', note_interne, $5::text), updated_at = now() WHERE id = $1`, [r.id, d.km, d.carburant, frais, d.note]);
     await c.query('UPDATE vehicules SET kilometrage = $2 WHERE id = $1', [r.vehicule_id, d.km]);
     await journaliser(c, r.id, req.utilisateur.id, 'retour', `Retour : ${d.km} km (${parcourus} parcourus${kmSupp ? `, ${kmSupp} en sus` : ''}), carburant ${d.carburant}/8${frais ? `, frais ${frais} GNF` : ''}`);
-    return { parcourus, kmSupp, frais };
+    return { parcourus, kmSupp, frais, r };
   });
+  await notifier(bilan.r.client_id, PUSH.retour({ reference: bilan.r.reference, frais: bilan.frais }), 'retour');
+  delete bilan.r;
   res.json({ ok: true, ...bilan });
 });
 
@@ -160,6 +171,7 @@ routesAdmin.post('/reservations/:id/annuler', async (req, res) => {
   });
   const cl = await clientResa(r);
   await envoyerSms(cl.telephone, SMS.annulationAgence({ reference: r.reference, motif }, cl.langue), 'annulation');
+  await notifier(r.client_id, PUSH.annuleeAgence({ reference: r.reference, motif }), 'annulation');
   res.json({ ok: true });
 });
 
@@ -387,6 +399,17 @@ routesAdmin.put('/parametres', admin, async (req, res) => {
 routesAdmin.get('/sms', admin, async (_req, res) => {
   const { rows } = await query('SELECT * FROM sms ORDER BY created_at DESC LIMIT 200');
   res.json({ sms: rows });
+});
+// Notifications push : appareils abonnés, canaux configurés et derniers envois
+routesAdmin.get('/push', admin, async (_req, res) => {
+  const [{ rows: appareils }, { rows: journal }] = await Promise.all([
+    query(`SELECT count(*) FILTER (WHERE u.role = 'client')::int AS clients, count(*) FILTER (WHERE u.role <> 'client')::int AS equipe,
+             count(*) FILTER (WHERE a.canal = 'web')::int AS web, count(*) FILTER (WHERE a.canal = 'fcm')::int AS android, count(*) FILTER (WHERE a.canal = 'apns')::int AS ios
+             FROM abonnements_push a JOIN utilisateurs u ON u.id = a.utilisateur_id`),
+    query(`SELECT j.created_at, j.motif, j.titre, j.appareils, j.reussis, j.erreur, u.prenom, u.nom
+             FROM push_journal j LEFT JOIN utilisateurs u ON u.id = j.utilisateur_id ORDER BY j.created_at DESC LIMIT 200`),
+  ]);
+  res.json({ canaux: canauxPush(), appareils: appareils[0], journal });
 });
 routesAdmin.post('/sms/test', admin, async (req, res) => {
   const { telephone: tel } = valider(z.object({ telephone }), req.body);

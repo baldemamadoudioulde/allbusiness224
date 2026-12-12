@@ -48,3 +48,35 @@ self.addEventListener('fetch', (e) => {
     })());
   }
 });
+
+// Notifications push (réservations) : affichage, puis ouverture de la page concernée au toucher
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { corps: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.titre || 'allbusiness224', {
+    body: d.corps || '', icon: '/assets/app/icone-192.png', badge: '/assets/app/badge-96.png',
+    tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '/' }, lang: d.url && d.url.startsWith('/en/') ? 'en' : 'fr',
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const cible = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin);
+  if (cible.origin !== self.location.origin) return;
+  e.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const ouverte = fenetres.find((c) => new URL(c.url).origin === cible.origin);
+    if (ouverte) { await ouverte.focus(); return ouverte.navigate(cible.href).catch(() => self.clients.openWindow(cible.href)); }
+    return self.clients.openWindow(cible.href);
+  })());
+});
+
+// Le navigateur renouvelle parfois l'abonnement : le nouveau est transmis au serveur (session du compte connecté)
+self.addEventListener('pushsubscriptionchange', (e) => {
+  e.waitUntil((async () => {
+    const options = e.oldSubscription && e.oldSubscription.options;
+    const sub = e.newSubscription || (options && await self.registration.pushManager.subscribe(options));
+    if (!sub) return;
+    await fetch('/api/push/abonnements', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-AB224': '1' }, body: JSON.stringify({ canal: 'web', abonnement: sub.toJSON() }) });
+  })());
+});

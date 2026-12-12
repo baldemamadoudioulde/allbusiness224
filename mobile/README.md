@@ -40,12 +40,34 @@ npx cap sync
 
 Apple peut refuser une application qui n'est « qu'un site web dans une coque ». Pour mettre toutes les chances de son côté, ajouter des fonctions natives avant la soumission, par exemple :
 
-- notifications push (confirmation et rappel de réservation) avec `@capacitor/push-notifications` ;
+- notifications push de réservation : déjà intégrées (voir plus haut) ;
 - partage natif des factures et des confirmations avec `@capacitor/share` ;
 - ouverture des PDF dans la visionneuse du téléphone avec `@capacitor/filesystem` ;
 - géolocalisation de l'agence la plus proche avec `@capacitor/geolocation`.
 
 Google Play est beaucoup moins strict sur ce point.
+
+## Notifications push (réservations)
+
+Le plugin `@capacitor/push-notifications` est installé. Le client active les notifications depuis « Mon espace » ou la page de sa réservation, et l'équipe depuis l'administration. Il reste à relier les services de Google et d'Apple :
+
+### Android (Firebase Cloud Messaging)
+
+1. Dans la [console Firebase](https://console.firebase.google.com), créer un projet, puis ajouter une application Android avec l'identifiant `com.allbusiness224.app`.
+2. Télécharger `google-services.json` et le placer dans `mobile/android/app/`.
+3. Dans Firebase : *Paramètres du projet > Comptes de service > Générer une nouvelle clé privée*. Copier tout le contenu du fichier JSON obtenu dans la variable d'environnement Vercel **`FCM_COMPTE_SERVICE`** (Production), puis redéployer.
+
+### iPhone et iPad (Apple Push Notification service)
+
+1. Dans Xcode, onglet *Signing & Capabilities* : *+ Capability > Push Notifications*.
+2. Sur [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list) : *Keys > +*, cocher *Apple Push Notifications service (APNs)*, télécharger le fichier `.p8` (une seule fois possible).
+3. Variables d'environnement Vercel (Production), puis redéployer :
+   - **`APNS_CLE`** : tout le contenu du fichier `.p8` (lignes `-----BEGIN PRIVATE KEY-----` comprises) ;
+   - **`APNS_CLE_ID`** : l'identifiant de la clé (10 caractères) ;
+   - **`APNS_EQUIPE_ID`** : l'identifiant d'équipe Apple (Team ID, 10 caractères) ;
+   - **`APNS_SANDBOX`** = `1` seulement pour essayer une version installée depuis Xcode (à retirer pour l'App Store et TestFlight).
+
+L'onglet *SMS et notifications* de l'administration indique les canaux actifs et le résultat de chaque envoi.
 
 ## Fiche des stores (à préparer)
 

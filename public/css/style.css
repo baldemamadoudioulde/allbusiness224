@@ -713,3 +713,16 @@ html.mode-app .entete { padding-top: env(safe-area-inset-top); }
   html.mode-app .notification { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 @media print { .barre-app, .installer-app { display: none !important; } }
+
+/* ---------- Notifications push ---------- */
+.carte-push { display: flex; gap: .9rem; align-items: flex-start; background: var(--bleu-pale); border: 1px solid rgba(30, 120, 190, .18); border-radius: 14px; padding: 1rem 1.1rem; }
+.carte-push > svg { width: 26px; height: 26px; flex-shrink: 0; color: var(--bleu); margin-top: .1rem; }
+.carte-push.active { background: var(--vert-pale); border-color: rgba(30, 140, 80, .2); }
+.carte-push.active > svg { color: var(--vert); }
+.carte-push b { display: block; color: var(--encre); }
+.carte-push p { margin: .2rem 0 0; font-size: .9rem; color: var(--texte); }
+.actions-push { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .7rem; }
+.actions-push .btn svg { width: 16px; height: 16px; }
+@media print { .carte-push { display: none !important; } }
+.carte-admin h2 svg { width: 20px; height: 20px; vertical-align: -3px; margin-right: .2rem; color: var(--bleu); }
+.carte-admin h2:has(> svg) { display: flex; align-items: center; gap: .4rem; }

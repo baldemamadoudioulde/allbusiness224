@@ -46,6 +46,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     maison: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-5h4v5"/>',
     telecharger: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
+    cloche: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     partager: '<path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/>',
     graphique: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     outil: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
@@ -402,11 +403,138 @@
     window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}); });
   }
 
+  /* ---------- Notifications push (réservations) ----------
+     Web Push dans le navigateur ou l'application installée ; plugin natif dans les applications des stores (Capacitor). */
+  const pluginNatif = () => (NATIF && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.PushNotifications) || null;
+  const cleNatif = 'ab224-push-jeton';
+  const versOctets = (b64) => { const p = '='.repeat((4 - (b64.length % 4)) % 4); const r = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
+  /** 'natif', 'web', 'installer' (iPhone/iPad : installer l'application d'abord) ou 'non'. */
+  function supportPush() {
+    if (pluginNatif()) return 'natif';
+    if ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) return 'web';
+    if (IOS && !MODE_APP) return 'installer';
+    return 'non';
+  }
+  async function abonnementWeb() { const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
+  /** 'actif', 'inactif' ou 'refuse' pour le compte connecté sur cet appareil. Réabonne en silence un appareil autorisé mais inconnu du serveur. */
+  async function etatPush() {
+    const support = supportPush();
+    if (support === 'web') {
+      if (Notification.permission === 'denied') return 'refuse';
+      const sub = await abonnementWeb();
+      if (!sub) return 'inactif';
+      const e = await Store.push.etat();
+      if (!e.adresses.includes(sub.endpoint)) await Store.push.abonner({ canal: 'web', abonnement: sub.toJSON() });
+      return 'actif';
+    }
+    if (support === 'natif') {
+      const perm = await pluginNatif().checkPermissions();
+      if (perm.receive === 'denied') return 'refuse';
+      const jeton = lireStockage(cleNatif);
+      if (!jeton || perm.receive !== 'granted') return 'inactif';
+      const e = await Store.push.etat();
+      if (!e.adresses.includes(jeton)) await Store.push.abonner({ canal: Capacitor.getPlatform() === 'ios' ? 'apns' : 'fcm', jeton });
+      return 'actif';
+    }
+    return support;
+  }
+  async function activerPush() {
+    const support = supportPush();
+    if (support === 'web') {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error(t('Notifications refusées. Autorisez-les dans les réglages du navigateur pour ce site.'));
+      const { cle } = await Store.push.cle();
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const delai = new Promise((_, ko) => setTimeout(() => ko(new Error('delai')), 20000));
+        try { sub = await Promise.race([reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: versOctets(cle) }), delai]); }
+        catch (e) { throw new Error(t('Activation impossible pour le moment. Vérifiez votre connexion internet, ou essayez avec Chrome, Edge, Firefox ou Safari.')); }
+      }
+      await Store.push.abonner({ canal: 'web', abonnement: sub.toJSON() });
+      return;
+    }
+    if (support === 'natif') {
+      const P = pluginNatif();
+      const perm = await P.requestPermissions();
+      if (perm.receive !== 'granted') throw new Error(t('Notifications refusées. Autorisez-les dans les réglages du téléphone pour allbusiness224.'));
+      const jeton = await new Promise((ok, ko) => {
+        P.addListener('registration', (j) => ok(j.value));
+        P.addListener('registrationError', (e) => ko(new Error(e.error || t('Enregistrement impossible.'))));
+        P.register();
+      });
+      ecrireStockage(cleNatif, jeton);
+      await Store.push.abonner({ canal: Capacitor.getPlatform() === 'ios' ? 'apns' : 'fcm', jeton });
+      return;
+    }
+    throw new Error(t('Les notifications ne sont pas disponibles sur ce navigateur.'));
+  }
+  /** Retire cet appareil du compte connecté (désactivation, déconnexion). */
+  async function oublierPush() {
+    const support = supportPush();
+    if (support === 'web') { const sub = await abonnementWeb(); if (sub) await Store.push.desabonner(sub.endpoint); }
+    else if (support === 'natif') { const j = lireStockage(cleNatif); if (j) await Store.push.desabonner(j); }
+  }
+  async function desactiverPush() {
+    await oublierPush();
+    if (supportPush() === 'web') { const sub = await abonnementWeb(); if (sub) await sub.unsubscribe(); }
+  }
+  /** Carte « Notifications sur cet appareil » : état, activation, essai. */
+  async function cartePush(zone, { equipe = false, invitation = false } = {}) {
+    if (!zone) return;
+    const texteActif = equipe ? t('Cet appareil reçoit les nouvelles réservations, annulations, paiements à vérifier et demandes.')
+      : t('Vous êtes prévenu ici de la confirmation, du paiement, de la remise des clés et la veille du départ et du retour.');
+    const rendre = async () => {
+      let etat;
+      try { etat = await etatPush(); } catch (e) { etat = 'inactif'; }
+      if (etat === 'non' || (invitation && etat === 'actif')) { zone.innerHTML = ''; return; }
+      const titre = invitation ? (equipe ? t('Alertes de réservation sur cet appareil') : t('Soyez prévenu dès la confirmation')) : t('Notifications sur cet appareil');
+      let corps, boutons = '';
+      if (etat === 'actif') {
+        corps = texteActif;
+        boutons = `<button type="button" class="btn btn-contour btn-petit" data-push="essai">${t('Envoyer un essai')}</button><button type="button" class="btn-lien" data-push="off">${t('Désactiver')}</button>`;
+      } else if (etat === 'refuse') {
+        corps = t('Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur ou du téléphone, puis rechargez la page.');
+      } else if (etat === 'installer') {
+        corps = t('Sur iPhone et iPad, installez d’abord l’application (Partager > Sur l’écran d’accueil), puis ouvrez-la pour activer les notifications.');
+        boutons = `<button type="button" class="btn btn-bleu btn-petit" data-installer>${icone('telecharger')} ${t('Installer l\'application')}</button>`;
+      } else {
+        corps = equipe ? t('Recevez sur ce téléphone ou cet ordinateur une alerte à chaque nouvelle réservation ou demande.')
+          : t('Recevez une notification à la confirmation de votre réservation, au paiement, et un rappel la veille du départ et du retour.');
+        boutons = `<button type="button" class="btn btn-bleu btn-petit" data-push="on">${icone('cloche')} ${t('Activer les notifications')}</button>`;
+      }
+      zone.innerHTML = `<div class="carte-push ${etat === 'actif' ? 'active' : ''}">${icone('cloche')}<div><b>${titre}</b><p>${corps}</p>${boutons ? `<div class="actions-push">${boutons}</div>` : ''}</div></div>`;
+      zone.querySelectorAll('[data-installer]').forEach((b) => { b.classList.remove('cache'); });
+      brancherInstallation();
+    };
+    zone.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-push]');
+      if (!b) return;
+      b.disabled = true;
+      try {
+        if (b.dataset.push === 'on') { await activerPush(); notifier(t('Notifications activées.'), 'succes'); }
+        else if (b.dataset.push === 'off') { await desactiverPush(); notifier(t('Notifications désactivées sur cet appareil.'), 'succes'); }
+        else { await Store.push.essai(); notifier(t('Notification d’essai envoyée.'), 'succes'); }
+      } catch (err) { notifier(err.message, 'erreur'); }
+      b.disabled = false;
+      await rendre();
+    });
+    await rendre();
+  }
+  // Application native : toucher une notification ouvre la page concernée
+  if (pluginNatif()) {
+    pluginNatif().addListener('pushNotificationActionPerformed', (a) => {
+      const url = a.notification && a.notification.data && a.notification.data.url;
+      if (url && url.startsWith('/')) location.href = url;
+    });
+  }
+  const push = { support: supportPush, etat: etatPush, activer: activerPush, desactiver: desactiverPush, oublier: oublierPush, carte: cartePush };
+
   window.UI = {
     LANGUE, t, devise, icone, echapper, nombre, gnf, dateCourte, dateLongue, heure, dateHeure, dateSimple, param, telLien, waLien,
     illustration, visuelVehicule, caracteristiques, kmLib, transmission, carburantLib,
     STATUTS, PAIEMENTS, MODES, badgeStatut, badgePaiement,
     rechercheParDefaut, lireRecherche, urlRecherche, formulaireRecherche, optionsAgences, optionsHeures, nbJours, localIso,
-    notifier, afficherErreurs, effacerErreurs, occupe, modale, habiller, contact: () => contactCache || {}, MODE_APP, brancherInstallation,
+    notifier, afficherErreurs, effacerErreurs, occupe, modale, habiller, contact: () => contactCache || {}, MODE_APP, brancherInstallation, push,
   };
 })();

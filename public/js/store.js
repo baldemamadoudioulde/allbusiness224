@@ -28,6 +28,7 @@
   const post = (c, b) => appel('POST', c, b ?? {});
   const patch = (c, b) => appel('PATCH', c, b);
   const put = (c, b) => appel('PUT', c, b);
+  const del = (c, b) => appel('DELETE', c, b);
   const qs = (f) => {
     const p = new URLSearchParams();
     Object.entries(f || {}).forEach(([k, v]) => { if (Array.isArray(v) ? v.length : (v !== undefined && v !== null && v !== '')) p.set(k, Array.isArray(v) ? v.join(',') : v); });
@@ -43,7 +44,19 @@
     session: () => session,
     async connecter(identifiant, motDePasse) { session = (await post('/auth/connexion', { identifiant, motDePasse })).utilisateur; return session; },
     async inscrire(u) { session = (await post('/auth/inscription', u)).utilisateur; return session; },
-    async deconnecter() { await post('/auth/deconnexion'); session = null; },
+    async deconnecter() {
+      // Cet appareil ne doit plus recevoir les notifications du compte qui se déconnecte
+      try { if (window.UI && UI.push) await UI.push.oublier(); } catch (e) { /* sans effet sur la déconnexion */ }
+      await post('/auth/deconnexion'); session = null;
+    },
+    /* ---- Notifications push ---- */
+    push: {
+      cle: () => get('/push/cle'),
+      etat: () => get('/push/etat'),
+      abonner: (d) => post('/push/abonnements', d),
+      desabonner: (adresse) => del('/push/abonnements', { adresse }),
+      essai: () => post('/push/essai'),
+    },
     motDePasseOublie: (telephone) => post('/auth/mot-de-passe-oublie', { telephone }),
     async reinitialiser(d) { session = (await post('/auth/reinitialiser', d)).utilisateur; return session; },
     changerMotDePasse: (actuel, nouveau) => post('/auth/mot-de-passe', { actuel, nouveau }),
@@ -102,6 +115,7 @@
       async parametres() { return (await get('/admin/parametres')).parametres; },
       enregistrerParametres: (d) => put('/admin/parametres', d),
       async sms() { return (await get('/admin/sms')).sms; },
+      push: () => get('/admin/push'),
       testSms: (telephone) => post('/admin/sms/test', { telephone }),
       /* Factures pro forma et définitives */
       factures: (type, q) => get('/admin/factures' + qs({ type, q })),

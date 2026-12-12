@@ -10,6 +10,8 @@
   }));
 
   const zone = document.getElementById('resas');
+  const zonePush = document.createElement('div'); zonePush.className = 'mb-1';
+  zone.before(zonePush); UI.push.carte(zonePush, { equipe: s.role !== 'client' });
   try {
     const rs = await Store.mesReservations();
     const aVenir = rs.filter((r) => ['en_attente', 'confirmee', 'en_cours'].includes(r.statut)), passees = rs.filter((r) => !aVenir.includes(r));

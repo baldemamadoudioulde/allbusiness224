@@ -10,6 +10,8 @@ import { schemaDevis, preparer, estLibre } from '../lib/reservation.js';
 import { valider, texte, texteFacultatif, telephone, emailFacultatif, dateHeure } from '../lib/validation.js';
 import { limiter } from '../lib/limites.js';
 import { envoyerSms } from '../lib/sms.js';
+import { notifier } from '../lib/push.js';
+import { PUSH_EQUIPE } from '../lib/push-textes.js';
 
 export const routesPubliques = Router();
 
@@ -124,6 +126,7 @@ routesPubliques.post('/demandes', async (req, res) => {
   await query(`INSERT INTO demandes (type, nom, entreprise, telephone, email, besoin, vehicules, duree, message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     [d.type, d.nom, d.entreprise, d.telephone, d.email, d.besoin, d.vehicules ?? null, d.duree, d.message]);
   const { telephoneEquipe } = await reglagesSms();
+  await notifier('equipe', PUSH_EQUIPE.demande({ type: d.type, nom: d.nom, entreprise: d.entreprise }), 'demande');
   if (telephoneEquipe) await envoyerSms(telephoneEquipe, `allbusiness224 : nouvelle demande ${d.type === 'entreprise' ? 'entreprise' : 'de contact'} de ${d.nom}${d.entreprise ? ` (${d.entreprise})` : ''}, ${d.telephone}.`, 'demande');
   res.status(201).json({ ok: true });
 });

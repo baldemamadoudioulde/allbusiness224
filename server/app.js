@@ -11,6 +11,7 @@ import { routesAdmin } from './routes/admin.js';
 import { routesDocumentsAdmin, routesDocumentsPublics } from './routes/documents.js';
 import { routesPages } from './routes/pages.js';
 import { routesAnglais } from './routes/anglais.js';
+import { routesPush } from './routes/push.js';
 
 export function creerApp() {
   const app = express();
@@ -33,7 +34,8 @@ export function creerApp() {
   api.use('/reservations', routesReservations);
   api.use('/admin', routesDocumentsAdmin);   // factures et protocoles de partenariat
   api.use('/admin', routesAdmin);
-  api.use('/documents', routesDocumentsPublics);   // lien envoyé au client ou au partenaire
+  api.use('/documents', routesDocumentsPublics);
+  api.use('/push', routesPush);   // notifications sur téléphone, tablette et ordinateur   // lien envoyé au client ou au partenaire
   api.use('/', routesPubliques);
   api.use((_req, _res) => { throw new ErreurHttp(404, 'Adresse inconnue.'); });
   app.use('/api', api);

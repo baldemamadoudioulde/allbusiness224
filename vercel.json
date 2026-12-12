@@ -10,6 +10,21 @@
     "api/index.mjs": {
       "maxDuration": 30,
       "includeFiles": "{server/**,public/*.html,public/js/i18n.js,public/js/documents-communs.js,public/assets/logo-symbole.png}"
+    },
+    "api/rappels.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "server/**",
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "rappels-push": {
+      "schedule": "0 * * * *",
+      "function": "api/rappels"
     }
   },
   "rewrites": [

@@ -15,7 +15,7 @@
     ['tableau', 'Tableau de bord', 'tableau'], ['reservations', 'Réservations', 'liste'], ['planning', 'Planning', 'calendrier'],
     ['flotte', 'Flotte', 'voiture'], ['clients', 'Clients', 'groupe'], ['demandes', 'Demandes', 'message'],
     ['factures', 'Factures', 'argent'], ['protocoles', 'Partenariats', 'entreprise'],
-    ...(estAdmin ? [['agences', 'Agences', 'lieu'], ['personnel', 'Personnel', 'utilisateur'], ['parametres', 'Paramètres', 'reglages'], ['sms', 'Journal des SMS', 'sms']] : []),
+    ...(estAdmin ? [['agences', 'Agences', 'lieu'], ['personnel', 'Personnel', 'utilisateur'], ['parametres', 'Paramètres', 'reglages'], ['sms', 'SMS et notifications', 'sms']] : []),
   ];
   const menu = document.getElementById('menu');
   menu.innerHTML = RUBRIQUES.map(([id, nom, ic]) => `<button type="button" data-rubrique="${id}">${icone(ic)} ${nom}<span class="compteur cache" data-compteur="${id}"></span></button>`).join('');
@@ -56,6 +56,7 @@
     const max = Math.max(1, ...t.chiffreAffaires.map((m) => Number(m.montant)));
     const moisLib = (m) => new Date(m + '-15').toLocaleDateString('fr-FR', { month: 'short' });
     contenu.innerHTML = entete(`Bonjour ${echapper(moi.prenom)}`, `<span class="texte-gris">${UI.dateLongue(new Date())}</span>`) + `
+      <div id="zone-push" class="mb-1"></div>
       <div class="kpis">
         <div class="kpi ${k.a_confirmer ? 'alerte' : ''}"><span>À confirmer</span><b>${k.a_confirmer}</b></div>
         <div class="kpi ${k.paiements_a_verifier ? 'alerte' : ''}"><span>Paiements à vérifier</span><b>${k.paiements_a_verifier}</b></div>
@@ -72,6 +73,7 @@
         <div class="carte-admin"><h2>Chiffre d'affaires (6 derniers mois)</h2><div class="barres">${t.chiffreAffaires.map((m) => `<div class="barre"><b>${Number(m.montant) ? nombre(Math.round(m.montant / 1e6)) + ' M' : ''}</b><i style="height:${Math.round(Number(m.montant) / max * 100)}%"></i>${moisLib(m.mois)}</div>`).join('')}</div><p class="petit texte-gris mb-0">En millions de GNF, locations confirmées, en cours ou terminées.</p></div>
         <div class="carte-admin"><h2>Échéances administratives (30 jours)</h2>${t.alertes.length ? `<table class="tableau"><tbody>${t.alertes.map((a) => `<tr><td><b>${echapper(a.vehicule)}</b><br><span class="petit texte-gris">${echapper(a.immatriculation)}</span></td><td>${a.assuranceFin ? `Assurance : ${dateSimple(a.assuranceFin)}` : ''}<br>${a.visiteTechniqueFin ? `Visite technique : ${dateSimple(a.visiteTechniqueFin)}` : ''}</td></tr>`).join('')}</tbody></table>` : vide('Tout est à jour.')}</div>
       </div>`;
+    UI.push.carte(document.getElementById('zone-push'), { equipe: true, invitation: true });
   }
   const tableauMini = (rs, champ) => `<table class="tableau"><tbody>${rs.map((r) => `<tr class="cliquable" data-resa="${r.id}"><td>${UI.heure(r[champ])}<br><span class="petit texte-gris">${UI.dateCourte(r[champ])}</span></td><td><b>${echapper(r.vehicule.marque)} ${echapper(r.vehicule.modele)}</b><br><span class="petit texte-gris">${echapper(r.client.prenom)} ${echapper(r.client.nom)} · ${echapper(r.agenceDepart.nom)}</span></td><td>${badgeStatut(r.statut)}</td></tr>`).join('')}</tbody></table>`;
 
@@ -418,8 +420,18 @@
   }
 
   async function sms() {
-    const ls = await A.sms();
-    contenu.innerHTML = entete('Journal des SMS') + `<div class="carte-admin tableau-wrap">${ls.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Destinataire</th><th>Motif</th><th>Message</th><th>État</th></tr></thead><tbody>${ls.map((s) => `<tr><td class="petit">${dateHeure(s.created_at)}</td><td>${echapper(s.telephone)}</td><td>${echapper(s.motif)}</td><td class="petit">${echapper(s.message)}</td><td><span class="badge ${{ envoye: 'vert', echec: 'rouge', simule: 'gris' }[s.statut]}">${s.statut}</span>${s.erreur ? `<br><span class="petit texte-gris">${echapper(s.erreur)}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : vide('Aucun SMS.')}</div>`;
+    const [ls, p] = await Promise.all([A.sms(), A.push()]);
+    const a = p.appareils, c = p.canaux;
+    const canal = (ok, nom) => `<span class="badge ${ok ? 'vert' : 'gris'}">${nom} ${ok ? 'actif' : 'à configurer'}</span>`;
+    contenu.innerHTML = entete('Journal des SMS et notifications') + `
+      <div id="zone-push" class="mb-1"></div>
+      <div class="carte-admin mb-1"><h2>${icone('cloche')} Notifications push</h2>
+        <p class="texte-gris">${a.clients} appareil(s) client, ${a.equipe} appareil(s) de l’équipe — navigateur / application installée : ${a.web}, Android : ${a.android}, iPhone : ${a.ios}.</p>
+        <p>${canal(c.web, 'Navigateur et application installée')} ${canal(c.android, 'Application Android')} ${canal(c.ios, 'Application iPhone')}</p>
+        ${p.journal.length ? `<div class="tableau-wrap"><table class="tableau"><thead><tr><th>Date</th><th>Destinataire</th><th>Motif</th><th>Notification</th><th>Appareils</th></tr></thead><tbody>${p.journal.map((j) => `<tr><td class="petit">${dateHeure(j.created_at)}</td><td>${j.prenom ? echapper(`${j.prenom} ${j.nom}`) : 'Équipe'}</td><td>${echapper(j.motif)}</td><td class="petit">${echapper(j.titre)}</td><td><span class="badge ${j.reussis === j.appareils ? 'vert' : j.reussis ? 'or' : 'rouge'}">${j.reussis}/${j.appareils}</span>${j.erreur ? `<br><span class="petit texte-gris">${echapper(j.erreur)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : vide('Aucune notification envoyée pour l’instant.')}
+      </div>
+      <div class="carte-admin tableau-wrap"><h2>${icone('sms')} SMS</h2>${ls.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Destinataire</th><th>Motif</th><th>Message</th><th>État</th></tr></thead><tbody>${ls.map((s) => `<tr><td class="petit">${dateHeure(s.created_at)}</td><td>${echapper(s.telephone)}</td><td>${echapper(s.motif)}</td><td class="petit">${echapper(s.message)}</td><td><span class="badge ${{ envoye: 'vert', echec: 'rouge', simule: 'gris' }[s.statut]}">${s.statut}</span>${s.erreur ? `<br><span class="petit texte-gris">${echapper(s.erreur)}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : vide('Aucun SMS.')}</div>`;
+    UI.push.carte(document.getElementById('zone-push'), { equipe: true });
   }
 
   /* ---------- Documents : partage commun (factures et protocoles) ---------- */

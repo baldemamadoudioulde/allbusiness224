@@ -82,6 +82,17 @@ Le site s'installe comme une application (PWA) sur téléphone, tablette et ordi
 - Fichiers : `public/manifest.webmanifest`, `public/sw.js` (version de cache injectée par `npm run build`), `public/hors-ligne.html`, icônes dans `public/assets/app/`.
 - Applications des stores (Google Play, App Store) : projet Capacitor dans `mobile/` (Android et iOS déjà générés), voir `mobile/README.md`. Il charge le site en ligne avec `?source=app-native`, ce qui active la barre d'onglets et masque le bouton d'installation. Le dossier est exclu des déploiements Vercel (`.vercelignore`).
 
+## Notifications push
+
+Les clients et l'équipe reçoivent des notifications sur téléphone, tablette et ordinateur, en plus des SMS.
+
+- **Client** (dans la langue de son appareil) : réservation confirmée ou annulée par l'agence, paiement reçu ou remboursé, clés remises, véhicule rendu, et rappels automatiques entre 24 h et 12 h avant le départ et avant le retour.
+- **Équipe** (agents et administrateurs) : nouvelle réservation, annulation par le client, paiement Mobile Money à vérifier, nouvelle demande, pro forma ou protocole accepté ou refusé en ligne.
+- **Activation** : carte « Notifications » dans « Mon espace », sur la page d'une réservation et dans l'administration (tableau de bord, *SMS et notifications*). Un bouton envoie une notification d'essai. À la déconnexion, l'appareil cesse de recevoir les notifications du compte.
+- **Où ça marche** : Chrome, Edge, Firefox et Samsung Internet (Android, ordinateur), Safari sur Mac, et sur iPhone/iPad (iOS 16.4 et plus) une fois l'application installée sur l'écran d'accueil. Dans les applications des stores, il faut configurer Firebase (Android) et APNs (iPhone) : voir `mobile/README.md`.
+- **Technique** : Web Push avec clés VAPID (variables `VAPID_PUBLIQUE` / `VAPID_PRIVEE` si définies, sinon créées automatiquement et gardées en base), FCM et APNs pour les applications natives (`server/lib/push.js`). Les appareils désinstallés sont supprimés automatiquement. Les rappels sont envoyés par une tâche planifiée Vercel privée, toutes les heures (`api/rappels.mjs`, `schedules` dans `vercel.json`).
+- **Journal** : onglet *SMS et notifications* de l'administration.
+
 ## Performance
 
 - Polices Inter et Montserrat hébergées sur le site (`public/fonts/`, préchargées) : plus aucune requête vers un service tiers.

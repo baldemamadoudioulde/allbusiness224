@@ -26,6 +26,7 @@
   zone.innerHTML = `<div class="tunnel" style="padding:0">
     <div>
       ${param('nouvelle') ? `<div class="encadre succes mb-1">${icone('check')}<span>Un SMS récapitulatif vous a été envoyé. Notre équipe vérifie la disponibilité et vous confirme la réservation très rapidement.</span></div>` : ''}
+      ${!donnees.lectureSeule && ['en_attente', 'confirmee', 'en_cours'].includes(r.statut) ? '<div id="zone-push" class="mb-1"></div>' : ''}
       <section class="bloc-tunnel">
         <div class="flex entre"><div><span class="petit texte-gris">Votre référence</span><br><span class="reference-grande">${echapper(r.reference)}</span></div>
           <div class="flex actions-resa"><button class="btn btn-contour btn-petit" type="button" id="imprimer">${icone('imprimer')} Imprimer</button></div></div>
@@ -79,6 +80,7 @@
       </div>
     </div></aside>
   </div>`;
+  UI.push.carte(document.getElementById('zone-push'), { invitation: true });
 
   document.getElementById('imprimer').addEventListener('click', () => print());
   document.getElementById('form-paiement')?.addEventListener('submit', (e) => {

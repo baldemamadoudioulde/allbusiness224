@@ -12,6 +12,8 @@ import { valider, texte, texteFacultatif, emailFacultatif, date } from '../lib/v
 import { infosEntreprise, reglagesSms } from '../lib/parametres.js';
 import { limiter } from '../lib/limites.js';
 import { envoyerSms } from '../lib/sms.js';
+import { notifier } from '../lib/push.js';
+import { PUSH_EQUIPE } from '../lib/push-textes.js';
 import { basePublique } from '../lib/seo.js';
 import { langueRequete } from '../lib/sms-textes.js';
 import { t } from '../lib/traduction.js';
@@ -450,6 +452,7 @@ routesDocumentsPublics.post('/:jeton/reponse', async (req, res) => {
     libelle = `protocole ${p.numero} (${p.partenaire_raison_sociale})`;
   }
   const { telephoneEquipe } = await reglagesSms();
+  await notifier('equipe', PUSH_EQUIPE.document({ libelle: libelle[0].toUpperCase() + libelle.slice(1), decision: r.decision, nom: r.nom, rubrique: d.genre === 'facture' ? 'factures' : 'protocoles' }), 'document-reponse');
   if (telephoneEquipe) await envoyerSms(telephoneEquipe, `allbusiness224 : ${libelle} ${r.decision === 'accepter' ? 'ACCEPTE' : 'refuse'} en ligne par ${r.nom}.`, 'document-reponse');
   res.json({ ok: true, decision: r.decision });
 });
