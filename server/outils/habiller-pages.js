@@ -3,16 +3,12 @@
 //  - en-tête et pied de page écrits dans le HTML, lisibles sans JavaScript (ui.js les remplace au chargement).
 // À relancer après avoir modifié l'en-tête, le pied de page ou les informations de l'entreprise (server/lib/seo.js).
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
-import { blocTete, enteteStatique, piedStatique, filAriane, URL_SITE } from '../lib/seo.js';
+import { blocTete, enteteStatique, piedStatique, filAriane, URL_SITE, PAGES_INDEXEES } from '../lib/seo.js';
 
 const PUBLIC = new URL('../../public/', import.meta.url);
 const PAGES = new URL('../pages/', import.meta.url);
 
-// Pages publiques statiques à référencer : nom dans le fil d'Ariane
-const INDEXEES = {
-  'agences.html': 'Agences', 'entreprises.html': 'Entreprises et longue durée', 'contact.html': 'Contact',
-  'suivi.html': 'Gérer ma réservation', 'conditions.html': 'Conditions de location', 'confidentialite.html': 'Confidentialité',
-};
+const INDEXEES = PAGES_INDEXEES;
 
 const attribut = (html, re) => (html.match(re) || [])[1]?.replace(/&amp;/g, '&');
 

@@ -344,6 +344,9 @@
         ${champ('tarif.annulation_heures', 'Annulation gratuite jusqu’à (heures)', '', 'number')}
         <div class="champ"><label>Chauffeur obligatoire à l'intérieur du pays</label><select class="saisie" name="tarif.interieur_chauffeur"><option value="oui" ${p['tarif.interieur_chauffeur'] !== 'non' ? 'selected' : ''}>Oui</option><option value="non" ${p['tarif.interieur_chauffeur'] === 'non' ? 'selected' : ''}>Non</option></select></div></div>
         <p class="petit texte-gris mb-0">Remises de durée appliquées automatiquement : −5 % dès 4 jours, −10 % dès 7 jours, −15 % dès 14 jours, −20 % dès 30 jours.</p></div>
+      <div class="carte-admin"><h2>Devises (affichage indicatif)</h2><div class="double">
+        ${champ('devises.eur', 'GNF pour 1 euro (€)', 'Le franc CFA (XOF) en est déduit', 'number')}${champ('devises.usd', 'GNF pour 1 dollar ($)', '', 'number')}</div>
+        <p class="petit texte-gris mb-0">Les visiteurs étrangers peuvent afficher l’équivalent des prix dans leur devise ; la location se paie toujours en GNF. Mettez ces taux à jour régulièrement.</p></div>
       <div class="carte-admin"><h2>SMS (Nimba SMS)</h2><div class="double">
         <div class="champ"><label>Mode</label><select class="saisie" name="sms.mode">${[['production', 'Envoi réel'], ['test', 'Test (tout vers le numéro de test)'], ['desactive', 'Désactivé']].map(([k, l]) => `<option value="${k}" ${p['sms.mode'] === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         ${champ('sms.numero_test', 'Numéro de test')}${champ('sms.expediteur', 'Nom d’expéditeur')}${champ('sms.service_id', 'Service ID')}${champ('sms.secret', 'Secret', 'Laisser tel quel pour ne pas le changer', 'password')}

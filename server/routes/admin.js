@@ -363,6 +363,7 @@ routesAdmin.put('/parametres', admin, async (req, res) => {
   if (valeurs['sms.secret'] === '••••••••') delete valeurs['sms.secret'];
   for (const [k, v] of Object.entries(valeurs)) {
     if (k.startsWith('tarif.') && k !== 'tarif.interieur_chauffeur' && v !== '' && !/^\d{1,10}$/.test(v)) throw new ErreurHttp(400, 'Les tarifs sont des montants entiers en GNF.', { [k]: 'Nombre attendu.' });
+    if (k.startsWith('devises.') && v !== '' && !/^\d{1,7}(\.\d{1,4})?$/.test(v)) throw new ErreurHttp(400, 'Taux de change invalide.', { [k]: 'Nombre de GNF attendu, ex. 10000.' });
     if (k === 'sms.mode' && !['production', 'test', 'desactive'].includes(v)) throw new ErreurHttp(400, 'Mode SMS invalide.');
   }
   await enregistrerParametres(valeurs, req.utilisateur.id);

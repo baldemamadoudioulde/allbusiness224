@@ -36,7 +36,7 @@
         <div id="bloc-nouveau">
           <div class="double"><div class="champ"><label for="u-prenom">Prénom</label><input id="u-prenom" class="saisie" name="prenom" autocomplete="given-name"></div>
           <div class="champ"><label for="u-nom">Nom</label><input id="u-nom" class="saisie" name="nom" autocomplete="family-name"></div></div>
-          <div class="double"><div class="champ"><label for="u-tel">Téléphone mobile</label><input id="u-tel" class="saisie" name="telephone" type="tel" inputmode="tel" placeholder="622 08 73 73" autocomplete="tel"><span class="aide">La confirmation est envoyée par SMS.</span></div>
+          <div class="double"><div class="champ"><label for="u-tel">Téléphone mobile</label><input id="u-tel" class="saisie" name="telephone" type="tel" inputmode="tel" placeholder="622 08 73 73 · +33 6 12 34 56 78" autocomplete="tel"><span class="aide">La confirmation est envoyée par SMS.</span></div>
           <div class="champ"><label for="u-email">E-mail (facultatif)</label><input id="u-email" class="saisie" name="email" type="email" autocomplete="email"></div></div>
           <div class="double"><div class="champ"><label for="u-mdp">Mot de passe</label><input id="u-mdp" class="saisie" name="motDePasse" type="password" autocomplete="new-password"><span class="aide">8 caractères dont un chiffre, pour suivre votre réservation.</span></div>
           <div class="champ"><label for="u-entreprise">Entreprise (facultatif)</label><input id="u-entreprise" class="saisie" name="entreprise" autocomplete="organization"></div></div>

@@ -9,6 +9,7 @@ import { routesPubliques } from './routes/public.js';
 import { routesReservations } from './routes/reservations.js';
 import { routesAdmin } from './routes/admin.js';
 import { routesPages } from './routes/pages.js';
+import { routesAnglais } from './routes/anglais.js';
 
 export function creerApp() {
   const app = express();
@@ -34,6 +35,7 @@ export function creerApp() {
   api.use((_req, _res) => { throw new ErreurHttp(404, 'Adresse inconnue.'); });
   app.use('/api', api);
   // Pages rendues par le serveur (référencement) : accueil, véhicules, fiche, sitemap.xml, llms.txt
+  app.use('/en', routesAnglais);   // version anglaise (mêmes pages, traduites)
   app.use(routesPages);
 
   // eslint-disable-next-line no-unused-vars

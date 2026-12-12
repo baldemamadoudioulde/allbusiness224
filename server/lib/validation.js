@@ -22,7 +22,7 @@ export const texteFacultatif = (max) => z.string().trim().max(max, `${max} carac
 
 export const telephone = z.string({ error: 'Numéro obligatoire.' }).transform((t, ctx) => {
   const n = normaliserTelephone(t);
-  if (!n) { ctx.addIssue({ code: 'custom', message: 'Numéro guinéen attendu, ex. : 622 08 73 73' }); return z.NEVER; }
+  if (!n) { ctx.addIssue({ code: 'custom', message: 'Numéro invalide : 622 08 73 73 en Guinée, ou format international (+33 6 12 34 56 78).' }); return z.NEVER; }
   return n;
 });
 

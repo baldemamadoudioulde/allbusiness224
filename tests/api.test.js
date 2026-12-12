@@ -193,7 +193,7 @@ test('pages rendues par le serveur pour le référencement', async () => {
   assert.match(accueil.text, /"@type":"AutoRental"/);
   assert.match(accueil.text, /"@type":"FAQPage"/);
   assert.match(accueil.text, /class="carte-categorie" href="vehicules.html\?categorie=pick-up"/);   // catégories dans le HTML
-  assert.match(accueil.text, /<script type="application\/json" id="ab224-referentiel">[^<]+<\/script>\s*<script src="js\/store.js/);
+  assert.match(accueil.text, /<script type="application\/json" id="ab224-referentiel">[^<]+<\/script>\s*<script src="\/js\/store.js/);
   assert.match(accueil.headers['content-security-policy'], /script-src 'self'/);
 
   const liste = await a.get('/vehicules.html?categorie=pick-up');
@@ -219,4 +219,37 @@ test('pages rendues par le serveur pour le référencement', async () => {
   const llms = await a.get('/llms.txt');
   assert.match(llms.text, /^# allbusiness224/);
   assert.match(llms.text, /Toyota Hilux/);
+});
+
+test('version anglaise sous /en/ et numéros internationaux', async () => {
+  const a = agent();
+  assert.equal((await a.get('/en')).status, 301);
+  const accueil = await a.get('/en/');
+  assert.equal(accueil.status, 200);
+  assert.match(accueil.text, /<html lang="en">/);
+  assert.match(accueil.text, /<title>Car rental in Guinea/);
+  assert.match(accueil.text, /canonical" href="[^"]+\/en\/"/);
+  assert.match(accueil.text, /hreflang="fr" href="[^"]+\/"/);
+  assert.match(accueil.text, /class="bascule-langue" href="\/"/);
+  assert.match(accueil.text, /Frequently asked questions/);
+  assert.doesNotMatch(accueil.text, /Questions fréquentes/);
+  const fr = await a.get('/');
+  assert.match(fr.text, /hreflang="en" href="[^"]+\/en\/"/);
+  assert.match(fr.text, /class="bascule-langue" href="\/en\/"/);
+
+  const liste = await a.get('/en/vehicules.html?categorie=pick-up');
+  assert.match(liste.text, /<h1>4x4 pick-up rental in Guinea<\/h1>/);
+  const contact = await a.get('/en/contact.html');
+  assert.equal(contact.status, 200);
+  assert.match(contact.text, /<title>Contact — allbusiness224<\/title>/);
+  assert.match(contact.text, /canonical" href="[^"]+\/en\/contact.html"/);
+  assert.equal((await a.get('/en/admin.html')).status, 301);
+  assert.equal((await a.get('/en/inconnue.html')).status, 404);
+  assert.match((await a.get('/sitemap.xml')).text, /<xhtml:link rel="alternate" hreflang="en" href="[^"]+\/en\/vehicules.html"/);
+
+  // Taux de change exposés pour l'affichage indicatif
+  assert.ok((await a.get('/api/referentiel')).body.devises.EUR > 0);
+  // Un visiteur étranger peut réserver avec son numéro international
+  const inscrit = await agent().post('/api/auth/inscription', { prenom: 'John', nom: 'Smith', telephone: '+44 7700 900123', motDePasse: 'Voyage2026!' });
+  assert.equal(inscrit.status, 201, JSON.stringify(inscrit.body));
 });

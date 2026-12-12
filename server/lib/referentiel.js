@@ -1,6 +1,6 @@
 // Référentiel public : agences, catégories (avec le prix de départ), tarifs des services et véhicule à la une.
 import { query } from '../db.js';
-import { grilleTarifs, parametres } from './parametres.js';
+import { grilleTarifs, parametres, tauxDevises } from './parametres.js';
 import { DEGRESSIF, LIBELLES_OPTIONS } from './tarifs.js';
 import { SELECT_VEHICULE, vehiculePublic } from './flotte.js';
 
@@ -13,7 +13,7 @@ async function vehiculeALaUne() {
 }
 
 export async function lireReferentiel() {
-  const [{ rows: agences }, { rows: categories }, tarifs, une] = await Promise.all([
+  const [{ rows: agences }, { rows: categories }, tarifs, une, devises] = await Promise.all([
     query('SELECT id, nom, ville, adresse, telephone, horaires, aeroport FROM agences WHERE active ORDER BY ordre, nom'),
     query(`SELECT c.id, c.nom, c.description, c.age_minimum AS "ageMinimum", c.permis_annees AS "permisAnnees",
                   min(v.prix_jour)::int AS "prixDepuis", count(v.id)::int AS "nbVehicules"
@@ -21,6 +21,7 @@ export async function lireReferentiel() {
             GROUP BY c.id ORDER BY c.ordre`),
     grilleTarifs(),
     vehiculeALaUne(),
+    tauxDevises(),
   ]);
-  return { agences, categories, tarifs, degressif: DEGRESSIF, options: LIBELLES_OPTIONS, une };
+  return { agences, categories, tarifs, degressif: DEGRESSIF, options: LIBELLES_OPTIONS, une, devises };
 }

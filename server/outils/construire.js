@@ -17,7 +17,7 @@ for (const dossier of [PUBLIC, PAGES]) {
     const url = new URL(f, dossier);
     let t = readFileSync(url, 'utf8');
     const avant = t;
-    t = t.replace(/(href|src)="((?:css|js)\/[\w.-]+\.(?:css|js))(?:\?v=\w+)?"/g, (_m, a, chemin) => `${a}="${chemin}?v=${empreinte(chemin)}"`);
+    t = t.replace(/(href|src)="\/((?:css|js)\/[\w.-]+\.(?:css|js))(?:\?v=\w+)?"/g, (_m, a, chemin) => `${a}="/${chemin}?v=${empreinte(chemin)}"`);
     if (urlPublique && urlPublique !== URL_SITE) t = t.split(URL_SITE).join(urlPublique);
     if (t !== avant) { writeFileSync(url, t); n++; }
   }

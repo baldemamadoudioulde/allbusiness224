@@ -27,6 +27,10 @@ const CLES = {
   'tarif.annulation_heures': () => '48',
   // Véhicule affiché en grand sur la page d'accueil (identifiant ; vide = affichage par défaut)
   'accueil.vehicule_une': () => '',
+  // Taux de change indicatifs (GNF pour 1 euro, 1 dollar), pour afficher l'équivalent des prix aux visiteurs étrangers.
+  // Le paiement se fait toujours en GNF ; le franc CFA (XOF) se déduit de l'euro (parité fixe).
+  'devises.eur': () => '10000',
+  'devises.usd': () => '8650',
   'sms.mode': () => config.sms.mode,
   'sms.numero_test': () => config.sms.numeroTest || '',
   'sms.expediteur': () => config.sms.expediteur || '',
@@ -59,6 +63,13 @@ export async function enregistrerParametres(valeurs, utilisateurId) {
       ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur, updated_by = EXCLUDED.updated_by, updated_at = now()`, [cle, valeur, utilisateurId]);
   }
   invaliderParametres();
+}
+
+/** Taux indicatifs : nombre de GNF pour une unité de chaque devise. */
+export async function tauxDevises() {
+  const p = await parametres();
+  const eur = Number(p['devises.eur']) || 0, usd = Number(p['devises.usd']) || 0;
+  return { EUR: eur, USD: usd, XOF: eur ? Math.round((eur / 655.957) * 1000) / 1000 : 0 };
 }
 
 export async function contactPublic() {

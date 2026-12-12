@@ -8,11 +8,28 @@ import { lireReferentiel } from '../lib/referentiel.js';
 import { contactPublic } from '../lib/parametres.js';
 import { SELECT_VEHICULE, vehiculePublic } from '../lib/flotte.js';
 import { CSP } from '../securite.js';
-import { blocTete, filAriane, echapper, gnf, jsonScript, URL_SITE, NOM, VILLES, CONTACT_DEFAUT } from '../lib/seo.js';
+import { blocTete, filAriane, echapper, gnf as gnfFr, jsonScript, urlLangue, basculeLangue, URL_SITE, NOM, VILLES, CONTACT_DEFAUT } from '../lib/seo.js';
+import { traduireHtml, t } from '../lib/traduction.js';
 
 export const routesPages = Router();
-// Mêmes en-têtes de sécurité que les pages statiques (posés aussi par vercel.json en ligne)
-routesPages.use((_req, res, next) => { res.set('Content-Security-Policy', CSP); next(); });
+// Langue de la page : français, ou anglais quand la requête arrive par /en/ (routes/anglais.js).
+// Le HTML envoyé est traduit si besoin, et le lien FR/EN de l'en-tête pointe vers la même page dans l'autre langue.
+routesPages.use((req, res, next) => {
+  res.set('Content-Security-Policy', CSP);   // mêmes en-têtes de sécurité que les pages statiques (posés aussi par vercel.json en ligne)
+  const langue = res.locals.langue || 'fr';
+  const chemin = req.url.replace(/^\//, '');
+  const envoyer = res.send.bind(res);
+  res.send = (corps) => {
+    if (typeof corps === 'string' && /html/.test(res.get('Content-Type') || '')) {
+      corps = traduireHtml(corps, langue).replace(/<a class="bascule-langue"[^>]*>[^<]*<\/a>/,
+        basculeLangue(langue, langue === 'en' ? `/${chemin}` : `/en/${chemin}`));
+    }
+    return envoyer(corps);
+  };
+  next();
+});
+const langueDe = (res) => res.locals.langue || 'fr';
+const gnf = (n) => gnfFr(n);
 
 const BASE = (process.env.URL_PUBLIQUE || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : URL_SITE)).replace(/\/$/, '');
 
@@ -21,6 +38,8 @@ const GABARITS = { accueil: lire('index.html'), liste: lire('vehicules.html'), f
 
 const TRANSMISSION = { automatique: 'Automatique', manuelle: 'Manuelle' };
 const CARBURANT = { essence: 'Essence', diesel: 'Diesel', hybride: 'Hybride', electrique: 'Électrique' };
+// Noms anglais des catégories pour les titres (le reste passe par le catalogue de traduction)
+const EN_CATEGORIES = { economique: 'Economy car', berline: 'Sedan', suv: 'SUV', 'pick-up': '4x4 pick-up', '4x4': 'Off-road 4x4', minibus: 'Minibus', prestige: 'Prestige car' };
 const kmLib = (v) => (v.kmInclusJour ? `${v.kmInclusJour} km/jour inclus` : 'Kilométrage illimité');
 
 // Courte mise en cache sur le CDN ; au-delà, la page est resservie pendant sa mise à jour en arrière-plan
@@ -32,7 +51,7 @@ function rendre(html, { titre, description, tete, donnees }) {
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${echapper(description)}">`)
     .replace(/<!-- seo:debut -->[\s\S]*?<!-- seo:fin -->/, `<!-- seo:debut -->\n  ${tete}\n  <!-- seo:fin -->`);
   // Données lues par store.js : placées avant les scripts, qui s'exécutent dès leur balise
-  if (donnees) html = html.replace('<script src="js/store.js', `<script type="application/json" id="ab224-referentiel">${jsonScript(donnees)}</script>\n  <script src="js/store.js`);
+  if (donnees) html = html.replace('<script src="/js/store.js', `<script type="application/json" id="ab224-referentiel">${jsonScript(donnees)}</script>\n  <script src="/js/store.js`);
   return html;
 }
 /** Remplace le contenu d'un élément repéré par son id : du texte, éventuellement dans un indicateur « chargement ». */
@@ -40,28 +59,29 @@ const remplirElement = (html, id, contenu) => html.replace(
   new RegExp(`(<(\\w+)[^>]*\\bid="${id}"[^>]*>)(?:<div class="chargement">[^<]*</div>|[^<])*(</\\2>)`),
   (_m, ouv, _b, ferm) => `${ouv}${contenu}${ferm}`);
 
-const offreJour = (prix, url, disponible = true) => ({
+const offreJour = (prix, url, disponible = true, langue = 'fr') => ({
   '@type': 'Offer', url, price: prix, priceCurrency: 'GNF', availability: `https://schema.org/${disponible ? 'InStock' : 'OutOfStock'}`,
   businessFunction: 'http://purl.org/goodrelations/v1#LeaseOut', seller: { '@id': `${BASE}/#entreprise` },
-  priceSpecification: { '@type': 'UnitPriceSpecification', price: prix, priceCurrency: 'GNF', unitCode: 'DAY', unitText: 'jour' },
+  priceSpecification: { '@type': 'UnitPriceSpecification', price: prix, priceCurrency: 'GNF', unitCode: 'DAY', unitText: langue === 'en' ? 'day' : 'jour' },
 });
 
-function vehiculeLd(v) {
-  const url = `${BASE}/vehicule.html?id=${v.id}`;
+function vehiculeLd(v, langue = 'fr') {
+  const url = urlLangue(BASE, `vehicule.html?id=${v.id}`, langue);
   return {
     '@type': ['Product', 'Car'], '@id': `${url}#vehicule`, name: `${v.marque} ${v.modele}`, url,
     brand: { '@type': 'Brand', name: v.marque }, model: v.modele, vehicleModelDate: String(v.annee), color: v.couleur || undefined,
     category: v.categorie.nom, image: v.photo ? (v.photo.startsWith('http') ? v.photo : `${BASE}/${v.photo.replace(/^\//, '')}`) : undefined,
-    description: v.description || `${v.marque} ${v.modele} à louer en Guinée (${v.categorie.nom}).`,
+    description: v.description || (langue === 'en' ? `${v.marque} ${v.modele} for rent in Guinea.` : `${v.marque} ${v.modele} à louer en Guinée (${v.categorie.nom}).`),
     seatingCapacity: v.places, numberOfDoors: v.portes, vehicleTransmission: TRANSMISSION[v.transmission],
     fuelType: CARBURANT[v.carburant] || v.carburant, driveWheelConfiguration: v.quatreRoues ? 'https://schema.org/FourWheelDriveConfiguration' : undefined,
-    offers: offreJour(v.prixJour, url, !v.enMaintenance),
+    offers: offreJour(v.prixJour, url, !v.enMaintenance, langue),
   };
 }
 
 const imageVehicule = (v, attrs = 'loading="lazy"') => (v.photo ? `<img src="${echapper(v.photo)}" alt="${echapper(`${v.marque} ${v.modele}`)}" ${attrs}>` : '');
 
-function carteServeur(v) {
+function carteServeur(v, langue) {
+  const gnf = (n) => gnfFr(n, langue);
   const lien = `vehicule.html?id=${v.id}`;
   return `<article class="carte-vehicule">
       <a class="visuel" href="${lien}" tabindex="-1">${imageVehicule(v)}<span class="etiquette-coin badge gris">${echapper(v.categorie.nom)}</span></a>
@@ -83,20 +103,26 @@ const PHOTOS_CATEGORIES = ['economique', 'berline', 'suv', 'pick-up', '4x4', 'mi
 
 routesPages.get(['/', '/index.html'], async (_req, res) => {
   let html = GABARITS.accueil;
-  const titre = 'Location de voiture en Guinée (Conakry) — 4x4, pick-up, minibus, avec chauffeur | allbusiness224';
-  const description = 'Louez une voiture, un SUV, un pick-up Hilux, un 4x4 Land Cruiser ou un minibus à Conakry et dans toute la Guinée, avec ou sans chauffeur. Prix en GNF affichés, réservation en ligne, paiement Orange Money et MTN MoMo.';
+  const langue = langueDe(res), en = langue === 'en';
+  const gnf = (n) => gnfFr(n, langue);
+  const titre = en
+    ? 'Car rental in Guinea (Conakry) — 4x4, pick-up, minibus, with driver | allbusiness224'
+    : 'Location de voiture en Guinée (Conakry) — 4x4, pick-up, minibus, avec chauffeur | allbusiness224';
+  const description = en
+    ? 'Rent a car, an SUV, a Hilux pick-up, a Land Cruiser 4x4 or a minibus in Conakry and across Guinea, with or without a driver. Prices shown in GNF, online booking, Orange Money and MTN MoMo payment.'
+    : 'Louez une voiture, un SUV, un pick-up Hilux, un 4x4 Land Cruiser ou un minibus à Conakry et dans toute la Guinée, avec ou sans chauffeur. Prix en GNF affichés, réservation en ligne, paiement Orange Money et MTN MoMo.';
   let ref = null;
   try { ref = await lireReferentiel(); } catch (e) { console.error('Accueil : référentiel indisponible', e.message); }
-  const graphe = [{ '@type': 'FAQPage', '@id': `${BASE}/#faq`, mainEntity: QUESTIONS }];
+  const graphe = [{ '@type': 'FAQPage', '@id': `${urlLangue(BASE, '', langue)}#faq`, mainEntity: QUESTIONS }];
   if (ref) {
     const cats = ref.categories.filter((c) => c.nbVehicules > 0);
     graphe.push({
-      '@type': 'OfferCatalog', '@id': `${BASE}/#catalogue`, name: 'Location de véhicules en Guinée',
-      itemListElement: cats.map((c) => ({ ...offreJour(c.prixDepuis, `${BASE}/vehicules.html?categorie=${c.id}`), itemOffered: { '@type': 'Service', name: `Location ${c.nom}`, description: c.description } })),
+      '@type': 'OfferCatalog', '@id': `${urlLangue(BASE, '', langue)}#catalogue`, name: 'Location de véhicules en Guinée',
+      itemListElement: cats.map((c) => ({ ...offreJour(c.prixDepuis, urlLangue(BASE, `vehicules.html?categorie=${c.id}`, langue), true, langue), itemOffered: { '@type': 'Service', name: `Location ${c.nom} en Guinée`, description: c.description } })),
     });
     html = remplirElement(html, 'categories', cats.map((c) => `
       <a class="carte-categorie" href="vehicules.html?categorie=${echapper(c.id)}">
-        <div class="illus">${PHOTOS_CATEGORIES.includes(c.id) ? `<img src="assets/accueil/${c.id}.webp" alt="" loading="lazy">` : ''}</div>
+        <div class="illus">${PHOTOS_CATEGORIES.includes(c.id) ? `<img src="/assets/accueil/${c.id}.webp" alt="" loading="lazy">` : ''}</div>
         <h3>${echapper(c.nom)}</h3><p>${echapper(c.description)}</p>
         <div class="depuis"><span>dès <b>${gnf(c.prixDepuis)}</b> / jour</span></div>
       </a>`).join(''));
@@ -116,12 +142,14 @@ routesPages.get(['/', '/index.html'], async (_req, res) => {
     }
   }
   cachePage(res, ref ? 120 : 10);
-  res.type('html').send(rendre(html, { titre, description, tete: blocTete({ base: BASE, titre, description, chemin: '', graphe }), donnees: ref }));
+  res.type('html').send(rendre(html, { titre, description, tete: blocTete({ base: BASE, titre, description, chemin: '', graphe, langue }), donnees: ref }));
 });
 
 /* ---------- Liste des véhicules (et pages par catégorie : /vehicules.html?categorie=4x4) ---------- */
 routesPages.get('/vehicules.html', async (req, res) => {
   let html = GABARITS.liste;
+  const langue = langueDe(res), en = langue === 'en';
+  const gnf = (n) => gnfFr(n, langue);
   let ref = null, vehicules = [];
   try {
     ref = await lireReferentiel();
@@ -133,31 +161,38 @@ routesPages.get('/vehicules.html', async (req, res) => {
   const liste = cat ? vehicules.filter((v) => v.categorie.id === cat.id) : vehicules;
   const prixMin = liste.length ? Math.min(...liste.map((v) => v.prixJour)) : null;
   const nomCat = cat ? cat.nom.replace(/^./, (c) => c.toLowerCase()) : '';
-  const titre = cat
-    ? `Location ${nomCat} à Conakry et en Guinée${prixMin ? ` — dès ${gnf(prixMin)}/jour` : ''} | allbusiness224`
-    : `Location de voiture à Conakry : ${liste.length} véhicules${prixMin ? ` dès ${gnf(prixMin)}/jour` : ''} | allbusiness224`;
-  const description = cat
-    ? `${cat.description} Location ${nomCat} en Guinée, avec ou sans chauffeur${prixMin ? `, à partir de ${gnf(prixMin)} par jour` : ''}. Prix total affiché, réservation en ligne.`
-    : 'Comparez les véhicules à louer à Conakry et en Guinée : citadines, berlines, SUV, pick-up, 4x4, minibus et prestige. Prix total affiché avant de réserver, avec ou sans chauffeur.';
+  const catEn = cat ? (EN_CATEGORIES[cat.id] || cat.nom) : '';
+  const titre = en
+    ? (cat ? `${catEn} rental in Conakry and Guinea${prixMin ? ` — from ${gnf(prixMin)}/day` : ''} | allbusiness224`
+      : `Car rental in Conakry: ${liste.length} vehicles${prixMin ? ` from ${gnf(prixMin)}/day` : ''} | allbusiness224`)
+    : (cat ? `Location ${nomCat} à Conakry et en Guinée${prixMin ? ` — dès ${gnf(prixMin)}/jour` : ''} | allbusiness224`
+      : `Location de voiture à Conakry : ${liste.length} véhicules${prixMin ? ` dès ${gnf(prixMin)}/jour` : ''} | allbusiness224`);
+  const description = en
+    ? (cat ? `${t(cat.description, langue)} ${catEn} rental in Guinea, with or without a driver${prixMin ? `, from ${gnf(prixMin)} per day` : ''}. Total price shown, online booking.`
+      : 'Compare the vehicles for rent in Conakry and Guinea: city cars, sedans, SUVs, pick-ups, 4x4s, minibuses and prestige cars. Total price shown before you book, with or without a driver.')
+    : (cat ? `${cat.description} Location ${nomCat} en Guinée, avec ou sans chauffeur${prixMin ? `, à partir de ${gnf(prixMin)} par jour` : ''}. Prix total affiché, réservation en ligne.`
+      : 'Comparez les véhicules à louer à Conakry et en Guinée : citadines, berlines, SUV, pick-up, 4x4, minibus et prestige. Prix total affiché avant de réserver, avec ou sans chauffeur.');
   const chemin = cat ? `vehicules.html?categorie=${cat.id}` : 'vehicules.html';
   const graphe = [
     filAriane(BASE, [['Accueil', '/'], ['Véhicules', 'vehicules.html'], ...(cat ? [[cat.nom, chemin]] : [])]),
-    { '@type': 'ItemList', name: cat ? `Location ${nomCat}` : 'Véhicules à louer', numberOfItems: liste.length,
-      itemListElement: liste.map((v, i) => ({ '@type': 'ListItem', position: i + 1, url: `${BASE}/vehicule.html?id=${v.id}`, name: `${v.marque} ${v.modele}` })) },
+    { '@type': 'ItemList', name: en ? (cat ? `${catEn} rental` : 'Vehicles for rent') : (cat ? `Location ${nomCat}` : 'Véhicules à louer'), numberOfItems: liste.length,
+      itemListElement: liste.map((v, i) => ({ '@type': 'ListItem', position: i + 1, url: urlLangue(BASE, `vehicule.html?id=${v.id}`, langue), name: `${v.marque} ${v.modele}` })) },
   ];
-  if (cat) html = html.replace('<h1>Véhicules disponibles</h1>', `<h1>Location ${echapper(nomCat)} en Guinée</h1>`)
+  if (cat) html = html.replace('<h1>Véhicules disponibles</h1>', `<h1>${en ? `${echapper(catEn)} rental in Guinea` : `Location ${echapper(nomCat)} en Guinée`}</h1>`)
     .replace('<div class="fil"><a href="index.html">Accueil</a> › Véhicules</div>', `<div class="fil"><a href="index.html">Accueil</a> › <a href="vehicules.html">Véhicules</a> › ${echapper(cat.nom)}</div>`);
   if (liste.length) {
-    html = remplirElement(html, 'liste', liste.map(carteServeur).join(''));
+    html = remplirElement(html, 'liste', liste.map((v) => carteServeur(v, langue)).join(''));
     html = remplirElement(html, 'nb-resultats', `${liste.length} véhicule${liste.length > 1 ? 's' : ''} à louer`);
   }
   cachePage(res, ref ? 120 : 10);
-  res.type('html').send(rendre(html, { titre, description, tete: blocTete({ base: BASE, titre, description, chemin, graphe }), donnees: ref }));
+  res.type('html').send(rendre(html, { titre, description, tete: blocTete({ base: BASE, titre, description, chemin, graphe, langue }), donnees: ref }));
 });
 
 /* ---------- Fiche véhicule ---------- */
 routesPages.get('/vehicule.html', async (req, res) => {
   let html = GABARITS.fiche;
+  const langue = langueDe(res), en = langue === 'en';
+  const gnf = (n) => gnfFr(n, langue);
   const id = Number(req.query.id);
   let v = null, ref = null;
   if (Number.isInteger(id) && id > 0) {
@@ -168,19 +203,22 @@ routesPages.get('/vehicule.html', async (req, res) => {
     } catch (e) { console.error('Fiche : base indisponible', e.message); cachePage(res, 10); return res.type('html').send(html); }
   }
   if (!v) {
-    const titre = 'Véhicule introuvable | allbusiness224';
+    const titre = en ? 'Vehicle not found | allbusiness224' : 'Véhicule introuvable | allbusiness224';
     res.status(404);
     cachePage(res, 60);
-    return res.type('html').send(rendre(html, { titre, description: 'Ce véhicule n’est plus proposé à la location.', tete: blocTete({ indexer: false }), donnees: ref }));
+    return res.type('html').send(rendre(html, { titre, description: en ? 'This vehicle is no longer available for rent.' : 'Ce véhicule n’est plus proposé à la location.', tete: blocTete({ indexer: false }), donnees: ref }));
   }
   const nom = `${v.marque} ${v.modele}`;
   const ville = v.agence.ville || 'Conakry';
-  const titre = `Location ${nom} ${v.annee} à ${ville} — ${gnf(v.prixJour)}/jour | allbusiness224`;
-  const description = `Louez le ${nom} (${v.categorie.nom.toLowerCase()}) à ${ville} : ${v.places} places, boîte ${TRANSMISSION[v.transmission].toLowerCase()}, ${(CARBURANT[v.carburant] || '').toLowerCase()}, ${kmLib(v).toLowerCase()}. À partir de ${gnf(v.prixJour)} par jour, ${v.chauffeurObligatoire ? 'avec chauffeur' : 'avec ou sans chauffeur'}. Réservation en ligne.`;
+  const titre = en ? `${nom} ${v.annee} rental in ${ville} — ${gnf(v.prixJour)}/day | allbusiness224`
+    : `Location ${nom} ${v.annee} à ${ville} — ${gnf(v.prixJour)}/jour | allbusiness224`;
+  const description = en
+    ? `Rent the ${nom} (${(EN_CATEGORIES[v.categorie.id] || v.categorie.nom).toLowerCase()}) in ${ville}: ${v.places} seats, ${t(TRANSMISSION[v.transmission], langue).toLowerCase()} gearbox, ${t(CARBURANT[v.carburant] || '', langue).toLowerCase()}, ${t(kmLib(v), langue).toLowerCase()}. From ${gnf(v.prixJour)} per day, ${v.chauffeurObligatoire ? 'with a driver' : 'with or without a driver'}. Online booking.`
+    : `Louez le ${nom} (${v.categorie.nom.toLowerCase()}) à ${ville} : ${v.places} places, boîte ${TRANSMISSION[v.transmission].toLowerCase()}, ${(CARBURANT[v.carburant] || '').toLowerCase()}, ${kmLib(v).toLowerCase()}. À partir de ${gnf(v.prixJour)} par jour, ${v.chauffeurObligatoire ? 'avec chauffeur' : 'avec ou sans chauffeur'}. Réservation en ligne.`;
   const chemin = `vehicule.html?id=${v.id}`;
   const graphe = [
     filAriane(BASE, [['Accueil', '/'], ['Véhicules', 'vehicules.html'], [v.categorie.nom, `vehicules.html?categorie=${v.categorie.id}`], [nom, chemin]]),
-    vehiculeLd(v),
+    vehiculeLd(v, langue),
   ];
   html = remplirElement(html, 'fil-nom', echapper(nom));
   html = remplirElement(html, 'fiche', `<div class="fiche"><div>
@@ -194,7 +232,7 @@ routesPages.get('/vehicule.html', async (req, res) => {
   cachePage(res);
   res.type('html').send(rendre(html, {
     titre, description,
-    tete: blocTete({ base: BASE, titre, description, chemin, image: v.photo || 'assets/og.jpg', imageAlt: nom, type: 'product', graphe }),
+    tete: blocTete({ base: BASE, titre, description, chemin, image: v.photo || 'assets/og.jpg', imageAlt: nom, type: 'product', graphe, langue }),
     donnees: ref,
   }));
 });
@@ -204,7 +242,11 @@ const PAGES_STATIQUES = ['agences.html', 'entreprises.html', 'contact.html', 'su
 routesPages.get('/sitemap.xml', async (_req, res) => {
   const [{ rows: vs }, ref] = await Promise.all([
     query(`SELECT id FROM vehicules WHERE statut <> 'retire' ORDER BY id`), lireReferentiel()]);
-  const url = (chemin, lastmod, priorite) => `  <url><loc>${echapper(`${BASE}/${chemin}`)}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString().slice(0, 10)}</lastmod>` : ''}<priority>${priorite}</priority></url>`;
+  // Chaque page existe en français et en anglais : deux entrées, reliées par leurs versions alternatives
+  const alternatives = (chemin) => ['fr', 'en', 'x-default'].map((l) =>
+    `<xhtml:link rel="alternate" hreflang="${l}" href="${echapper(urlLangue(BASE, chemin, l === 'x-default' ? 'fr' : l))}"/>`).join('');
+  const url = (chemin, _lastmod, priorite) => ['fr', 'en'].map((l) =>
+    `  <url><loc>${echapper(urlLangue(BASE, chemin, l))}</loc>${alternatives(chemin)}<priority>${l === 'fr' ? priorite : (Number(priorite) * 0.9).toFixed(1)}</priority></url>`).join('\n');
   const lignes = [
     url('', null, '1.0'), url('vehicules.html', null, '0.9'),
     ...ref.categories.filter((c) => c.nbVehicules > 0).map((c) => url(`vehicules.html?categorie=${c.id}`, null, '0.8')),
@@ -212,7 +254,7 @@ routesPages.get('/sitemap.xml', async (_req, res) => {
     ...PAGES_STATIQUES.map((p) => url(p, null, p === 'entreprises.html' || p === 'agences.html' ? '0.7' : '0.4')),
   ];
   cachePage(res, 3600);
-  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lignes.join('\n')}\n</urlset>\n`);
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${lignes.join('\n')}\n</urlset>\n`);
 });
 
 /* ---------- llms.txt : résumé du site pour les assistants IA (https://llmstxt.org) ---------- */
@@ -259,6 +301,9 @@ ${vs.map((v) => `- [${v.marque} ${v.modele} (${v.annee})](${BASE}/vehicule.html?
 - [Agences](${BASE}/agences.html)
 - [Contact](${BASE}/contact.html)
 - [Conditions générales de location](${BASE}/conditions.html)
+
+## In English
+${NOM} is a vehicle rental company in Guinea, based in Lambanyi (Conakry). It rents city cars, sedans, SUVs, pick-ups, 4x4s and minibuses, with or without a driver, in Conakry and across the country. Prices are in Guinean francs (GNF), all taxes included; payment at the counter, by Orange Money, MTN Mobile Money or bank transfer. Free cancellation up to ${t.annulationHeures} hours before pick-up. The whole site is available in English: ${BASE}/en/ (vehicles: ${BASE}/en/vehicules.html, business and long-term rental: ${BASE}/en/entreprises.html, contact: ${BASE}/en/contact.html).
 `;
   cachePage(res, 3600);
   res.type('text/plain; charset=utf-8').send(texte);

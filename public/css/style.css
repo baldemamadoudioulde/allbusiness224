@@ -91,6 +91,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .nav a { color: var(--texte); font-weight: 600; font-size: .94rem; padding: .55rem .8rem; border-radius: 8px; }
 .nav a:hover, .nav a[aria-current="page"] { color: var(--bleu); background: var(--bleu-pale); }
 .entete-actions { display: flex; gap: .6rem; align-items: center; }
+.bascule-langue { font: 700 .8rem/1 var(--titre); letter-spacing: .04em; color: var(--marine); text-decoration: none; border: 1.5px solid var(--ligne); border-radius: 999px; padding: .45rem .6rem; }
+.bascule-langue:hover, .bascule-langue:focus-visible { border-color: var(--bleu); color: var(--bleu); }
+.choix-devise { font: 600 .8rem var(--corps); color: var(--marine); background: var(--blanc); border: 1.5px solid var(--ligne); border-radius: 999px; padding: .4rem .5rem; max-width: 7.5rem; cursor: pointer; }
+.bandeau-langue { background: var(--marine); color: var(--blanc); font-size: .9rem; }
+.bandeau-langue .conteneur { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: center; padding-top: .55rem; padding-bottom: .55rem; }
+.bandeau-langue .btn-contour { color: var(--blanc); border-color: rgba(255, 255, 255, .5); }
+@media (max-width: 520px) { .choix-devise { max-width: 4.6rem; } }
 .bouton-menu { display: none; background: none; border: 0; padding: .4rem; cursor: pointer; color: var(--encre); }
 .bouton-menu svg { width: 28px; height: 28px; }
 @media (max-width: 1020px) {

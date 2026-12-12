@@ -9,12 +9,20 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 30,
-      "includeFiles": "server/**"
+      "includeFiles": "{server/**,public/*.html,public/js/i18n.js}"
     }
   },
   "rewrites": [
     {
       "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/en",
+      "destination": "/api"
+    },
+    {
+      "source": "/en/(.*)",
       "destination": "/api"
     },
     {

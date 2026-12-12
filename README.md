@@ -50,6 +50,16 @@ Deux rôles : **agent d'agence** et **administrateur**.
 - **Nom de domaine** : définir `URL_PUBLIQUE` (ex. `https://www.allbusiness224.com`) dans Vercel ; le déploiement reporte cette adresse dans les balises canoniques, le plan du site et `robots.txt`.
 - **À faire par l'entreprise** : déclarer le site dans Google Search Console et Bing Webmaster Tools (envoyer `sitemap.xml`), et créer la fiche Google Business Profile de l'agence de Lambanyi avec la même adresse et le même téléphone.
 
+## International (français / anglais)
+
+- **Deux langues** : le français à la racine, l'anglais sous `/en/` avec les mêmes chemins (`/en/vehicules.html`, `/en/contact.html`…). Un lien **FR / EN** dans l'en-tête ouvre la même page dans l'autre langue. Un visiteur dont le navigateur n'est pas en français se voit proposer la version anglaise une fois.
+- **Catalogue de traduction** : `public/js/i18n.js`, clé = texte français (comme gettext), avec des motifs pour les textes variables (nombre de jours, prix, références). Le serveur traduit le HTML envoyé (`server/lib/traduction.js`, `server/routes/anglais.js`), ce qui permet aux moteurs de recherche et aux assistants IA de lire la page anglaise sans JavaScript. Le navigateur traduit ensuite ce que les scripts ajoutent.
+- **Ajouter ou corriger une traduction** : modifier `public/js/i18n.js`. Pour repérer un texte resté en français, ouvrir la page anglaise avec `?i18n=debug`, puis lancer `AB_I18N.manquants()` dans la console.
+- **Référencement** : balises `hreflang` fr / en / x-default, adresse canonique propre à chaque langue, `og:locale` et données structurées en anglais. Le `sitemap.xml` liste les deux versions de chaque page, et `llms.txt` contient un résumé en anglais.
+- **Devises** : le visiteur peut afficher l'équivalent indicatif des prix en euros, dollars ou francs CFA, à côté du prix en GNF. Les taux se règlent dans *Paramètres → Devises* (le franc CFA est déduit de l'euro). La location se paie toujours en GNF.
+- **Téléphone** : les numéros guinéens et internationaux (`+33…`, `0044…`) sont acceptés à l'inscription et à la réservation.
+- **Restent en français** : l'administration, les SMS, et les textes saisis dans l'administration (descriptions de véhicules ajoutés, motifs d'annulation). Les catégories, les agences et la flotte d'exemple sont traduites par le catalogue.
+
 ## Performance
 
 - Polices Inter et Montserrat hébergées sur le site (`public/fonts/`, préchargées) : plus aucune requête vers un service tiers.

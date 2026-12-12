@@ -51,14 +51,31 @@
   const icone = (nom, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[nom] || ''}</svg>`;
 
   const echapper = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const nombre = (n) => new Intl.NumberFormat('fr-FR').format(n).replace(/[  ]/g, ' ');
-  const gnf = (n) => nombre(n) + ' GNF';
+  // Langue de la page (fr à la racine, en sous /en/) et devise d'affichage choisie par le visiteur
+  const LANGUE = document.documentElement.lang === 'en' ? 'en' : 'fr';
+  const LOC = LANGUE === 'en' ? 'en-GB' : 'fr-FR';
+  const t = (texte) => (window.AB_I18N ? window.AB_I18N.t(texte) : texte);
+  const lireStockage = (cle) => { try { return localStorage.getItem(cle); } catch (e) { return null; } };
+  const ecrireStockage = (cle, v) => { try { localStorage.setItem(cle, v); } catch (e) { /* navigation privée */ } };
+  const DEVISES = { GNF: 'GNF', EUR: 'EUR €', USD: 'USD $', XOF: 'XOF (FCFA)' };
+  const ADMIN = /admin\.html$/.test(location.pathname);
+  const devise = ADMIN ? 'GNF' : (DEVISES[lireStockage('ab224-devise')] ? lireStockage('ab224-devise') : 'GNF');
+  let taux = null;
+  try { taux = JSON.parse(lireStockage('ab224-taux') || 'null'); } catch (e) { taux = null; }
+  const nombre = (n) => new Intl.NumberFormat(LOC).format(n).replace(/[\u202f\u00a0]/g, ' ');
+  /** Montant en GNF, suivi de son équivalent dans la devise choisie (indicatif : la location se paie en GNF). */
+  const gnf = (n) => {
+    const base = nombre(n) + ' GNF';
+    if (devise === 'GNF' || !taux || !taux[devise] || !Number.isFinite(Number(n))) return base;
+    const conv = new Intl.NumberFormat(LOC, { style: 'currency', currency: devise, maximumFractionDigits: 0 }).format(Number(n) / taux[devise]);
+    return `${base} (≈ ${conv.replace(/[\u202f\u00a0]/g, ' ')})`;
+  };
   const TZ = 'Africa/Conakry';
-  const dateCourte = (d) => new Date(d).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
-  const dateLongue = (d) => new Date(d).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const heure = (d) => new Date(d).toLocaleTimeString('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+  const dateCourte = (d) => new Date(d).toLocaleDateString(LOC, { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
+  const dateLongue = (d) => new Date(d).toLocaleDateString(LOC, { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const heure = (d) => new Date(d).toLocaleTimeString(LOC, { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).replace(':', LANGUE === 'en' ? ':' : ' h ');
   const dateHeure = (d) => `${dateCourte(d)} · ${heure(d)}`;
-  const dateSimple = (iso) => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC' }) : '—';
+  const dateSimple = (iso) => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00Z').toLocaleDateString(LOC, { timeZone: 'UTC' }) : '—';
   const param = (nom) => new URLSearchParams(location.search).get(nom);
   const telLien = (t) => 'tel:' + String(t || '').replace(/[^\d+]/g, '');
   const waLien = (t, texte) => 'https://wa.me/' + String(t || '').replace(/\D/g, '') + (texte ? '?text=' + encodeURIComponent(texte) : '');
@@ -238,6 +255,45 @@
 
   /* ---------- En-tête et pied de page ---------- */
   let contactCache = null;
+  /* ---------- Langue et devise ---------- */
+  /** Même page dans l'autre langue : /en/… ⇄ /… */
+  function urlAutreLangue() {
+    const chemin = LANGUE === 'en' ? (location.pathname.replace(/^\/en(?=\/|$)/, '') || '/') : '/en' + location.pathname;
+    return chemin + location.search + location.hash;
+  }
+  function outilsInternationaux() {
+    if (ADMIN) return '';
+    const lien = LANGUE === 'en'
+      ? `<a class="bascule-langue" href="${echapper(urlAutreLangue())}" hreflang="fr" lang="fr" title="Version française">FR</a>`
+      : `<a class="bascule-langue" href="${echapper(urlAutreLangue())}" hreflang="en" lang="en" title="English version">EN</a>`;
+    return `${lien}<select class="choix-devise" id="choix-devise" aria-label="Devise d'affichage">${Object.entries(DEVISES).map(([k, l]) => `<option value="${k}" ${k === devise ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  }
+  function brancherOutilsInternationaux() {
+    const lien = document.querySelector('.entete-actions .bascule-langue');
+    if (lien) lien.addEventListener('click', () => ecrireStockage('ab224-langue', LANGUE === 'en' ? 'fr' : 'en'));
+    const choix = document.getElementById('choix-devise');
+    if (choix) choix.addEventListener('change', async () => {
+      ecrireStockage('ab224-devise', choix.value);
+      if (choix.value !== 'GNF') {
+        try { const r = await Store.referentiel(); if (r.devises) ecrireStockage('ab224-taux', JSON.stringify(r.devises)); } catch (e) { /* taux précédents conservés */ }
+      }
+      location.reload();
+    });
+    // Taux rafraîchis à chaque visite quand une devise étrangère est choisie
+    if (devise !== 'GNF') Store.referentiel().then((r) => { if (r.devises) ecrireStockage('ab224-taux', JSON.stringify(r.devises)); }).catch(() => {});
+    // Visiteur dont le navigateur n'est pas en français : proposer la version anglaise une fois
+    const pref = lireStockage('ab224-langue');
+    if (LANGUE === 'fr' && !pref && !ADMIN && !/^fr\b/i.test(navigator.language || 'fr')) {
+      const b = document.createElement('div');
+      b.className = 'bandeau-langue';
+      b.lang = 'en';
+      b.innerHTML = `<div class="conteneur"><span>This website is also available in English.</span><a class="btn btn-principal btn-petit" href="${echapper(urlAutreLangue())}">English version</a><button type="button" class="btn btn-contour btn-petit">Rester en français</button></div>`;
+      b.querySelector('a').addEventListener('click', () => ecrireStockage('ab224-langue', 'en'));
+      b.querySelector('button').addEventListener('click', () => { ecrireStockage('ab224-langue', 'fr'); b.remove(); });
+      document.body.prepend(b);
+    }
+  }
+
   async function habiller(pageActive) {
     const s = await Store.chargerSession();
     try { contactCache = await Store.contact(); } catch (e) { contactCache = {}; }
@@ -251,14 +307,16 @@
         <span>${c.telephone ? `${icone('telephone')} <a href="${telLien(c.telephone)}">${echapper(c.telephone)}</a>` : ''} ${c.horaires ? `&nbsp;·&nbsp; ${echapper(c.horaires)}` : ''}</span>
       </div></div>
       <header class="entete"><div class="conteneur">
-        <a class="logo" href="index.html" aria-label="allbusiness224, accueil"><img src="assets/logo-symbole.webp" alt="" width="46" height="43"><span>ALLBUSINESS<b>224</b></span></a>
+        <a class="logo" href="index.html" aria-label="allbusiness224, accueil"><img src="/assets/logo-symbole.webp" alt="" width="46" height="43"><span>ALLBUSINESS<b>224</b></span></a>
         <nav class="nav" id="nav" aria-label="Navigation principale">${liens.map(([h, t]) => `<a href="${h}" ${pageActive === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
         <div class="entete-actions">
+          ${outilsInternationaux()}
           ${s ? `<a class="btn btn-contour btn-petit" href="${s.role === 'client' ? 'compte.html' : 'admin.html'}">${icone('utilisateur')} <span class="btn-texte">${echapper(s.prenom)}</span></a>`
             : `<a class="btn btn-contour btn-petit" href="connexion.html?retour=${encodeURIComponent(location.pathname.split('/').pop() + location.search)}">${icone('utilisateur')} <span class="btn-texte">Se connecter</span></a>`}
           <button class="bouton-menu" aria-label="Menu" aria-expanded="false" aria-controls="nav">${icone('menu')}</button>
         </div>
       </div></header>`;
+      brancherOutilsInternationaux();
       const bouton = document.querySelector('.bouton-menu'), nav = document.getElementById('nav');
       bouton.addEventListener('click', () => { const o = nav.classList.toggle('ouvert'); bouton.setAttribute('aria-expanded', String(o)); bouton.innerHTML = icone(o ? 'fermer' : 'menu'); });
     }
@@ -267,7 +325,7 @@
       pied.outerHTML = `<footer class="pied"><div class="conteneur">
         <div class="pied-grille">
           <div>
-            <a class="logo" href="index.html"><img src="assets/logo-symbole.webp" alt="" width="40" height="38"><span>ALLBUSINESS<b>224</b></span></a>
+            <a class="logo" href="index.html"><img src="/assets/logo-symbole.webp" alt="" width="40" height="38"><span>ALLBUSINESS<b>224</b></span></a>
             <p class="petit">Location de véhicules en Guinée : citadines, berlines, SUV, pick-up, 4x4 et minibus, avec ou sans chauffeur, à Conakry et dans tout le pays.</p>
             <div class="moyens-paiement" aria-label="Moyens de paiement acceptés"><span class="moyen om">Orange Money</span><span class="moyen mtn">MTN MoMo</span><span class="moyen">Espèces</span><span class="moyen">Virement</span></div>
           </div>
@@ -288,13 +346,13 @@
         </div>
         <div class="pied-bas"><span>© ${new Date().getFullYear()} allbusiness224 — Tous droits réservés.</span><span>Prix en francs guinéens (GNF), toutes taxes comprises.</span></div>
       </div></footer>
-      ${c.whatsapp ? `<a class="whatsapp-flottant" href="${waLien(c.whatsapp, 'Bonjour allbusiness224, je souhaite louer un véhicule.')}" target="_blank" rel="noopener" aria-label="Écrire sur WhatsApp">${icone('whatsapp')}</a>` : ''}`;
+      ${c.whatsapp ? `<a class="whatsapp-flottant" href="${waLien(c.whatsapp, LANGUE === 'en' ? 'Hello allbusiness224, I would like to rent a vehicle.' : 'Bonjour allbusiness224, je souhaite louer un véhicule.')}" target="_blank" rel="noopener" aria-label="Écrire sur WhatsApp">${icone('whatsapp')}</a>` : ''}`;
     }
     return s;
   }
 
   window.UI = {
-    icone, echapper, nombre, gnf, dateCourte, dateLongue, heure, dateHeure, dateSimple, param, telLien, waLien,
+    LANGUE, t, devise, icone, echapper, nombre, gnf, dateCourte, dateLongue, heure, dateHeure, dateSimple, param, telLien, waLien,
     illustration, visuelVehicule, caracteristiques, kmLib, transmission, carburantLib,
     STATUTS, PAIEMENTS, MODES, badgeStatut, badgePaiement,
     rechercheParDefaut, lireRecherche, urlRecherche, formulaireRecherche, optionsAgences, optionsHeures, nbJours, localIso,
