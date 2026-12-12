@@ -80,7 +80,7 @@ Le site s'installe comme une application (PWA) sur téléphone, tablette et ordi
 - Dans l'application installée : plein écran, barre d'onglets en bas sur téléphone et tablette en portrait (Accueil, Véhicules, Réservation, Contact, Compte), zones sûres de l'iPhone respectées, raccourcis sur l'icône (véhicules, suivi, compte, admin).
 - Hors connexion : les pages publiques déjà vues restent consultables et une page `hors-ligne.html` s'affiche sinon. Les API, l'admin, le compte, la réservation et les documents ne sont jamais mis en cache.
 - Fichiers : `public/manifest.webmanifest`, `public/sw.js` (version de cache injectée par `npm run build`), `public/hors-ligne.html`, icônes dans `public/assets/app/`.
-- Applications des stores (Google Play, App Store) : projet Capacitor dans `mobile/`, voir `mobile/README.md`.
+- Applications des stores (Google Play, App Store) : projet Capacitor dans `mobile/` (Android et iOS déjà générés), voir `mobile/README.md`. Il charge le site en ligne avec `?source=app-native`, ce qui active la barre d'onglets et masque le bouton d'installation. Le dossier est exclu des déploiements Vercel (`.vercelignore`).
 
 ## Performance
 

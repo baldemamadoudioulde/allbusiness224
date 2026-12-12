@@ -1,0 +1,19 @@
+{
+  "appId": "com.allbusiness224.app",
+  "appName": "allbusiness224",
+  "webDir": "www",
+  "server": {
+    "url": "https://allbusiness224.vercel.app/?source=app-native",
+    "cleartext": false,
+    "allowNavigation": ["allbusiness224.vercel.app"],
+    "errorPath": "index.html"
+  },
+  "android": {
+    "backgroundColor": "#ffffff"
+  },
+  "ios": {
+    "backgroundColor": "#ffffff",
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": true
+  }
+}

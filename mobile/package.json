@@ -1,0 +1,21 @@
+{
+  "name": "allbusiness224-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Applications Android et iOS d'allbusiness224 (Capacitor), qui affichent le site https://allbusiness224.vercel.app",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios",
+    "icones": "capacitor-assets generate --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff' --splashBackgroundColor '#0a2a44' --splashBackgroundColorDark '#0a2a44' --android --ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "9.2.0"
+  }
+}

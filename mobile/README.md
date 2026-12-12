@@ -1,0 +1,56 @@
+# allbusiness224 — applications Android et iOS
+
+Projet [Capacitor](https://capacitorjs.com) qui emballe le site **https://allbusiness224.vercel.app** dans une application native pour Google Play et l'App Store.
+
+L'application charge le site en ligne : chaque mise en ligne sur Vercel met l'application à jour, sans nouvelle publication sur les stores. Seuls les changements natifs (icône, nom, plugins, version) demandent de recompiler.
+
+- Identifiant : `com.allbusiness224.app`
+- Nom affiché : `allbusiness224`
+- `www/index.html` : page affichée si le téléphone n'a pas de connexion au lancement.
+- `assets/` : icône (1024 px) et écran de démarrage (2732 px) sources. Après modification : `npm run icones`.
+
+## Prérequis
+
+- Node.js 24 ou plus récent (exigé par Capacitor 9)
+- Android : [Android Studio](https://developer.android.com/studio) (JDK 21 inclus)
+- iOS : un Mac avec Xcode 26 ou plus récent
+- Comptes développeur : Google Play Console (25 $ une fois) et Apple Developer Program (99 $ par an)
+
+```bash
+cd mobile
+npm install
+npx cap sync
+```
+
+## Android (Google Play)
+
+1. `npx cap open android` ouvre le projet dans Android Studio.
+2. Pour essayer : brancher un téléphone (débogage USB activé) ou lancer un émulateur, puis bouton ▶ Run.
+3. Pour publier : *Build > Generate Signed App Bundle or APK > Android App Bundle*, créer une clé de signature (à conserver précieusement : elle sert à toutes les mises à jour), puis envoyer le fichier `.aab` dans la Google Play Console.
+4. Avant chaque nouvelle publication, augmenter `versionCode` et `versionName` dans `android/app/build.gradle`.
+
+## iOS (App Store)
+
+1. Sur un Mac : `npx cap open ios` ouvre le projet dans Xcode.
+2. Onglet *Signing & Capabilities* : choisir l'équipe Apple Developer.
+3. Pour essayer : choisir un iPhone ou un simulateur, puis ▶.
+4. Pour publier : *Product > Archive*, puis *Distribute App > App Store Connect*, et compléter la fiche dans App Store Connect.
+
+### Attention à la règle 4.2 d'Apple
+
+Apple peut refuser une application qui n'est « qu'un site web dans une coque ». Pour mettre toutes les chances de son côté, ajouter des fonctions natives avant la soumission, par exemple :
+
+- notifications push (confirmation et rappel de réservation) avec `@capacitor/push-notifications` ;
+- partage natif des factures et des confirmations avec `@capacitor/share` ;
+- ouverture des PDF dans la visionneuse du téléphone avec `@capacitor/filesystem` ;
+- géolocalisation de l'agence la plus proche avec `@capacitor/geolocation`.
+
+Google Play est beaucoup moins strict sur ce point.
+
+## Fiche des stores (à préparer)
+
+- Icône 512 × 512 (Google) et 1024 × 1024 (Apple) : `assets/icon.png`
+- Captures d'écran téléphone et tablette (7" et 10" pour Google, iPhone 6,7" et iPad 13" pour Apple)
+- Description courte et longue en français et en anglais
+- Lien vers la politique de confidentialité : https://allbusiness224.vercel.app/confidentialite.html
+- Adresse e-mail et téléphone de contact

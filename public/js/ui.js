@@ -60,6 +60,8 @@
   const t = (texte) => (window.AB_I18N ? window.AB_I18N.t(texte) : texte);
   const lireStockage = (cle) => { try { return localStorage.getItem(cle); } catch (e) { return null; } };
   const ecrireStockage = (cle, v) => { try { localStorage.setItem(cle, v); } catch (e) { /* navigation privée */ } };
+  const lireStockageSession = (cle) => { try { return sessionStorage.getItem(cle); } catch (e) { return null; } };
+  const ecrireStockageSession = (cle, v) => { try { sessionStorage.setItem(cle, v); } catch (e) { /* navigation privée */ } };
   const DEVISES = { GNF: 'GNF', EUR: 'EUR €', USD: 'USD $', XOF: 'XOF (FCFA)' };
   const ADMIN = /admin\.html$/.test(location.pathname);
   const devise = ADMIN ? 'GNF' : (DEVISES[lireStockage('ab224-devise')] ? lireStockage('ab224-devise') : 'GNF');
@@ -357,10 +359,14 @@
   }
 
   /* ---------- Application installée (PWA) : téléphone, tablette, ordinateur ---------- */
-  const MODE_APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // Application native (Capacitor, Google Play / App Store) : repérée par son pont natif ou par ?source=app-native au lancement
+  const NATIF = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || /[?&]source=app-native\b/.test(location.search) || lireStockageSession('ab224-natif') === '1';
+  if (NATIF) ecrireStockageSession('ab224-natif', '1');
+  const MODE_APP = NATIF || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let invitationInstall = null;
   if (MODE_APP) document.documentElement.classList.add('mode-app');
+  if (NATIF) document.documentElement.classList.add('app-native');
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invitationInstall = e; montrerInstallation(); });
   window.addEventListener('appinstalled', () => { invitationInstall = null; document.querySelectorAll('[data-installer]').forEach((b) => b.classList.add('cache')); notifier(t('Application installée. Retrouvez allbusiness224 sur votre écran d’accueil.'), 'succes'); });
   const montrerInstallation = () => { if (!MODE_APP && (invitationInstall || IOS)) document.querySelectorAll('[data-installer]').forEach((b) => b.classList.remove('cache')); };
